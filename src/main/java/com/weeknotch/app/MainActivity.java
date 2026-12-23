@@ -258,7 +258,7 @@ public final class MainActivity extends Activity {
      formatSwitch=toggleRow(p,tr("24-hour time","24-часовой формат"),ScheduleStore.is24Hour(this),value->{ScheduleStore.set24Hour(this,value);return ScheduleStore.is24Hour(this);});
      TextView widgetValue=setting(p,tr("Home-screen widgets","Виджеты рабочего стола"),"","right",this::widgets);((View)widgetValue.getParent()).setTag("widgets-setting");
      section(tr("Backup","Резервная копия"));p=group();setting(p,tr("Export timetable","Экспорт расписания"),"","right",this::exportSchedule);setting(p,tr("Import timetable","Импорт расписания"),"","right",this::importSchedule);
-     String version="1.3.3";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
+     String version="1.3.4";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
      child(body,center(tr("Weeknotch for Android · v","Weeknotch для Android · v")+version,12,0xff777777,false),WRAP,16,22,16,0);}
  /** A small heading over a settings group, so related rows read as one section. */
  void section(String title){TextView h=text(title,13,DIM,true);if(Build.VERSION.SDK_INT>=28)h.setAccessibilityHeading(true);child(body,h,WRAP,20,10,20,8);}

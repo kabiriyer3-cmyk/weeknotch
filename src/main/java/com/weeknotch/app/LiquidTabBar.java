@@ -24,7 +24,9 @@ final class LiquidTabBar extends ViewGroup {
     private final float den; private final int slop; private final String[] names=new String[4]; private final WIcon[] icons=new WIcon[4];
     private int chosen,filledSlot,pointer=-1,detent; private boolean opaque; private boolean drag,aborted;
     private float downX,downY,offset,lastContactF;private boolean suppressWall; private long lastFrame,lastHaptic,lastEvent,contactTime; private Bitmap base;
-    private android.graphics.Canvas cacheCanvas;
+    private Canvas cacheCanvas;
+    private final Path lensCutout = new Path();
+    private boolean inputDirty = true;
     LiquidTabBar(MainActivity a,GlassPanel g,int initial,IntConsumer change){
         super(a);host=a;glass=g;geometry=g.stadium;rect=geometry.lens;navigate=change;den=getResources().getDisplayMetrics().density;slop=ViewConfiguration.get(a).getScaledTouchSlop();lens=new LiquidLens(a);lens.setDockContour(true);lens.setPrecomposedBackdrop(true);opaque=AppearancePrefs.load(a).style==AppearancePrefs.Style.SOLID;
         setWillNotDraw(false);setClipToOutline(false);setClipToPadding(false);setClipChildren(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);setFocusable(false);
@@ -62,6 +64,8 @@ final class LiquidTabBar extends ViewGroup {
             // Equal optical centres, even when a slot measures a fractional pixel.
             child.setTranslationX(geometry.center(i)-(x+right)*.5f);}
         updateClearance();
+        inputDirty = true; // The caption can auto-size even when the outer size is unchanged.
+        invalidate();
         if(change||base==null)post(()->{updateClearance();glass.refresh();});}
     /** Independent physical edge / Add / clipped-preview guard; never cut the glass in
      * half or move a hit target. The last 2.5dp is safe breathing room for antialiasing. */
@@ -78,17 +82,57 @@ final class LiquidTabBar extends ViewGroup {
             if(left>0&&right>0)room=Math.min(room,Math.min(left,right));}
         clearance=Math.max(0,room-2.5f*den);
     }
-    void setAppearance(AppearancePrefs.Config c){opaque=c.style==AppearancePrefs.Style.SOLID;lens.setAppearance(c);if(!opaque)backdropChanged();dirty();}
-    void backdropChanged(){if(opaque)return;int w=getWidth(),h=getHeight();if(w<2||h<2||!isAttachedToWindow())return;
+    void setAppearance(AppearancePrefs.Config c) {
+        opaque = c.style == AppearancePrefs.Style.SOLID;
+        lens.setAppearance(c);
+        backdropChanged();
+    }
+
+    // A new page strip, layout, material or detent invalidates the texture. Several
+    // touch samples can arrive before the next draw; compose their final state once.
+    void backdropChanged() {
+        inputDirty = true;
+        dirty();
+    }
+
+    private void prepareLensInput() {
+        if (opaque || !inputDirty) return;
+        int w = getWidth(), h = getHeight();
+        if (w < 2 || h < 2 || !isAttachedToWindow()) return;
         // Capture every real scene pixel around the floating lens in both dimensions.
         // Sampling at y<0 or y>h must never clamp to a duplicated row of the rail.
         int gx=glass.opticalGutter(),gy=glass.opticalGutterY(),bw=w+2*gx,bh=h+2*gy;
         if(base==null||base.getWidth()!=bw||base.getHeight()!=bh){base=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);base.setHasAlpha(false);cacheCanvas=new Canvas(base);}
         int outer=cacheCanvas.save();cacheCanvas.translate(gx,gy);glass.paintBackdrop(cacheCanvas,w,h,layerPaint);cacheCanvas.restoreToCount(outer);
-        // Only the page and a translucent substrate enter the shader / mesh.
-        // The opaque rail, tab icons and captions belong to the window pass.
-        glass.finishLensInput(cacheCanvas,base,layerPaint);
-        dest.set(-gx,-gy,w+gx,h+gy);lens.setBackdrop(base,dest);dirty();
+        // 1.3.0 optical order: page, opaque plate, diffusion/tint, THEN the four
+        // real tab icons and captions. Their contrast is what the lens refracts.
+        // Never draw the parent here: that would feed the lens its own last frame.
+        glass.finishLensInput(cacheCanvas, base, layerPaint);
+        outer = cacheCanvas.save();
+        cacheCanvas.translate(gx, gy);
+        for (int i = 0; i < icons.length; i++) {
+            View cell = getChildAt(i);
+            if (cell.getVisibility() != VISIBLE || cell.getAlpha() <= 0f) continue;
+            int saved = cacheCanvas.save();
+            // getX includes the fractional pitch correction from onLayout.
+            cacheCanvas.translate(cell.getX(), cell.getY());
+            drawInk(icons[i]);
+            drawInk(captions[i]);
+            cacheCanvas.restoreToCount(saved);
+        }
+        cacheCanvas.restoreToCount(outer);
+        dest.set(-gx, -gy, w + gx, h + gy);
+        lens.setBackdrop(base, dest);
+        inputDirty = false;
+    }
+
+    private void drawInk(View ink) {
+        if (ink.getVisibility() != VISIBLE || ink.getAlpha() <= 0f ||
+                ink.getWidth() <= 0 || ink.getHeight() <= 0) return;
+        int saved = cacheCanvas.save();
+        cacheCanvas.translate(ink.getX(), ink.getY());
+        ink.draw(cacheCanvas);
+        cacheCanvas.restoreToCount(saved);
     }
     void scrollImpulse(int dy){if(dy!=0&&MainActivity.animations()){tilt.nudge(dy/(den*32f));dirty();}}
     private void presentGlyph(int to){
@@ -96,6 +140,8 @@ final class LiquidTabBar extends ViewGroup {
         int previous=filledSlot;filledSlot=to;
         icons[previous].setFilled(false);icons[to].setFilled(true);
         paintCaption(previous,false);paintCaption(to,true);
+        // Rebind in this draw, including a cancel/rejected release or a preview move.
+        inputDirty = true;
     }
     private void settleTo(int to,boolean animate){
         if(!animate||!MainActivity.animations()){motion.snap(to);jelly.clear();contactTime=lastFrame=0;}
@@ -152,16 +198,24 @@ final class LiquidTabBar extends ViewGroup {
         glass.paintRail(c);lens.setShapeWobble(geometry.taper,geometry.tip);
         float cx=rect.centerX(),cy=rect.centerY(),hw=rect.width()*.5f,hh=rect.height()*.5f;
         moving|=tilt.advance(dt,enabled,pointer>=0&&!aborted,(fingerX-cx)/Math.max(1,hw),(fingerY-cy)/Math.max(1,hh),dir);
+        prepareLensInput();
         lens.draw(c,rect,p,dir,false,tilt.x,tilt.y);
         if(moving){postInvalidateOnAnimation();glass.postInvalidateOnAnimation();}else lastFrame=0;
     }
     @Override protected void dispatchDraw(Canvas canvas){
-        // One normal foreground pass above every material. No lens-shaped cutout,
-        // duplicated glyph or RGB fringing along the edge of a moving selection.
+        // As in 1.3.0, the refracted pixels own the inside of the capsule.
+        // Draw the live controls only outside the *same* moving outline. Solid
+        // and frames without an optical input still need the complete foreground.
+        int save = canvas.save();
+        if (!opaque && !inputDirty && base != null && !rect.isEmpty()) {
+            DockStadium.outline(lensCutout,rect,geometry.taper,geometry.tip);
+            canvas.clipOutPath(lensCutout);
+        }
         super.dispatchDraw(canvas);
+        canvas.restoreToCount(save);
         // Accessibility/keyboard focus remains a sharp UI affordance, independent of the sampled ink.
         if(!isInTouchMode())for(int i=0;i<getChildCount();i++){View v=getChildAt(i);if(v.isFocused()){focusPaint.setStyle(Paint.Style.STROKE);focusPaint.setStrokeWidth(Math.max(1,den));focusPaint.setColor(0xe4c6deff);float inset=2.4f*den;canvas.drawRoundRect(v.getLeft()+inset,inset,v.getRight()-inset,getHeight()-inset,getHeight()/2f,getHeight()/2f,focusPaint);break;}}
     }
-    @Override protected void onDetachedFromWindow(){pointer=-1;aborted=drag=false;presentGlyph(chosen);motion.snap(chosen);jelly.clear();lastFrame=contactTime=0;lens.clearBackdrop();base=null;cacheCanvas=null;super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){pointer=-1;aborted=drag=false;presentGlyph(chosen);motion.snap(chosen);jelly.clear();lastFrame=contactTime=0;lens.clearBackdrop();base=null;cacheCanvas=null;inputDirty=true;super.onDetachedFromWindow();}
 
 }

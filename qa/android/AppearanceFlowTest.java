@@ -33,66 +33,135 @@ public class AppearanceFlowTest {
    View pv=g.tag("appearance-preview-nav");SubjectPlannerFlowTest.ensureVisible(pv);int[] p=SubjectPlannerFlowTest.loc(pv);float x=p[0]+pv.getWidth()*.375f,y=p[1]+pv.getHeight()*.5f;g.point(0,x,y);SubjectPlannerFlowTest.idle(80);g.point(2,p[0]+pv.getWidth()*.675f,y);SubjectPlannerFlowTest.idle(50);g.point(1,p[0]+pv.getWidth()*.675f,y);SubjectPlannerFlowTest.idle(180);assertEquals("preview never steals application nav",3,a.tab);assertNotNull(g.tag("appearance-back"));
    g.coldStart();a=g.a;open();check(AppearancePrefs.Style.FROSTED,33,79,90);preset("solid");check(AppearancePrefs.Style.SOLID,0,0,0);frames(38);setProbe(1);frames(7);Bitmap dark=dock("solid-on-dark");setProbe(2);frames(7);Bitmap white=dock("solid-on-white");RectF r=GlassInteractionTest.rect(a.nav,"rect");int opaqueDelta=changed(dark,white,r,3);System.out.println("Settled solid selected body differences (white vs black page): "+opaqueDelta+" in "+r);assertTrue("solid dock does not expose live page",opaqueDelta<3);press(g.tag("appearance-reset"));dialoguePositiveIfNeeded();check(AppearancePrefs.Style.LIQUID,84,62,22);assertEquals(json,ScheduleStore.exportJson(ScheduleStore.load(a)));assertEquals("appearance sliders and switch do not disturb widget/bell schedules",count,scheduleMessages());g.tap(g.tag("appearance-back"));assertNotNull(g.tag("open-appearance"));
  }
- // Use the *interior* of a resting lens, not the exposed lip. The old opaque
- // precomposition passed the overhang test but made this entire area constant.
- @Test public void restingLensTransmitsAndRefractsInsideTheRail() throws Exception {
-   frames(24);
-   RectF body = GlassInteractionTest.rect(a.nav,"rect");
-   assertTrue("resting lens must be fully inside the rail", body.top > 0 && body.bottom < a.nav.getHeight());
-   for (AppearancePrefs.Style style : new AppearancePrefs.Style[]{
-           AppearancePrefs.Style.LIQUID, AppearancePrefs.Style.FROSTED}) {
-     a.changeAppearance(AppearancePrefs.preset(style), false);
-     setProbe(1); frames(4); Bitmap dark = dock(null);
-     setProbe(2); frames(4); Bitmap bright = dock(null);
-     assertTrue(style+": real page must reach the idle selection", changed(dark,bright,body,18) > 600);
-     int x = a.nav.getWidth()/2, y = a.dp(9);
-     assertEquals("no transmission through the uncovered plate",dark.getPixel(x,y),bright.getPixel(x,y));
+ // In 1.3.3 the page entered the texture and the tab artwork bypassed both
+ // renderers. Verify the texture, then prove the effect in the actual window.
+ void assertOpticalInk(LiquidTabBar nav, GlassPanel panel) throws Exception {
+   Bitmap input = (Bitmap) GlassInteractionTest.field(nav, "base");
+   assertNotNull("optical scene is ready", input);
+   int gx = panel.opticalGutter(), gy = panel.opticalGutterY();
+   for (int i = 0; i < 4; i++) {
+     ViewGroup cell = (ViewGroup) nav.getChildAt(i);
+     int split = cell.getChildAt(1).getTop(), icons = 0, letters = 0;
+     for (int y = 0; y < nav.getHeight(); y++) {
+       for (int x = cell.getLeft(); x < cell.getRight(); x++) {
+         if (Color.green(input.getPixel(gx + x, gy + y)) <= 120) continue;
+         if (y < split) icons++; else letters++;
+       }
+     }
+     assertTrue("icon and caption both enter the scene in slot " + i, icons > 25 && letters > 8);
    }
-   a.changeAppearance(new AppearancePrefs.Config(AppearancePrefs.Style.LIQUID, 84, 0, 0), false);
-   setProbe(3); frames(5); Bitmap plain = dock("rest-pattern-straight");
-   a.changeAppearance(a.appearance.withRefraction(100),false);
-   SubjectPlannerFlowTest.idle(80); frames(5); Bitmap bent = dock("rest-pattern-bent");
-   assertTrue("refraction must move real stripes, not just change a border", changed(plain,bent,body,14) > 100);
-   a.changeAppearance(a.appearance.withTransparency(0),false);
-   setProbe(1); frames(4); Bitmap blocked = dock(null);
-   setProbe(2); frames(4);
-   assertEquals("zero transparency must cut off all page light",0,changed(blocked,dock(null),body,3));
  }
- // Hold the lens between two tabs so the rim crosses real ink. Check both
- // the input texture and final window: no duplicate outlines or cropped captions.
- @Test public void refractionLeavesIconsAndTextIntactWhileScrubbing() throws Exception {
-   open();preset("liquid");setProbe(0);frames(20);
+
+ @Test public void restingGlassUsesTabInkNotPageRowsAndPreviewUsesTheSamePipeline() throws Exception {
+   open(); preset("liquid"); frames(32);
+   LiquidTabBar preview = a.appearanceUi.previewNav;
+   tickControl(preview, 4);
+   assertOpticalInk(preview, a.appearanceUi.previewPanel);
+   assertOpticalInk(a.nav, a.bar);
+   RectF body = GlassInteractionTest.rect(a.nav,"rect");
+   assertTrue("idle lens inside the shell", body.top > 0 && body.bottom < a.nav.getHeight());
+   setProbe(4); frames(5); Bitmap pink = dock("idle-on-pink");
+   setProbe(5); frames(5); Bitmap green = dock("idle-on-green");
+   assertEquals("no page bleed through the idle plate", 0, changed(pink, green, body, 3));
+
+   // The preview must visibly refract even over a perfectly uniform plate.
+   a.changeAppearance(new AppearancePrefs.Config(AppearancePrefs.Style.LIQUID,84,0,0),false);
+   SubjectPlannerFlowTest.idle(80); tickControl(preview,5);
+   Bitmap straight = windowTile(preview,0,"preview-straight");
+   a.changeAppearance(a.appearance.withRefraction(100),false);
+   SubjectPlannerFlowTest.idle(80); tickControl(preview,5);
+   Bitmap curved = windowTile(preview,0,"preview-refracted");
+   assertTrue("actual preview artwork bends", changed(straight,curved,
+           GlassInteractionTest.rect(preview,"rect"),12) > 30);
+   assertEquals("preview does not navigate", 3, a.tab);
+   a.changeAppearance(AppearancePrefs.preset(AppearancePrefs.Style.FROSTED),false);
+   SubjectPlannerFlowTest.idle(80); frames(5);
+   assertOpticalInk(a.nav, a.bar);
+ }
+
+ // The rail is opaque: stripes painted on the page behind it are NOT a
+ // valid optical stimulus. During a real horizontal scrub an actual neighbouring
+ // white nav glyph enters the lens rim and supplies the registered achromatic edge.
+ @Test public void nativeRefractionSplitsRealGlyphEdgesAndNeverInventsFlatHighlights() throws Exception {
+   open();preset("liquid");dragTo(0,100);dragTo(1,100);dragTo(2,0);setProbe(0);frames(15);
+   int[] navOrigin=SubjectPlannerFlowTest.loc(a.nav);float pick=a.nav.getWidth()*.5f,wy=navOrigin[1]+a.nav.getHeight()*.5f;
+   g.point(MotionEvent.ACTION_DOWN,navOrigin[0]+a.nav.getWidth()*.875f,wy);g.point(MotionEvent.ACTION_MOVE,navOrigin[0]+pick,wy);frames(32);
+   Bitmap mono=dock("01-glyph-prism-zero");a.changeAppearance(a.appearance.withPrism(22),false);SubjectPlannerFlowTest.idle(65);frames(5);Bitmap mild=dock("glyph-prism-default-22");
+   a.changeAppearance(a.appearance.withPrism(100),false);SubjectPlannerFlowTest.idle(65);frames(5);Bitmap color=dock("02-glyph-prism-full");
+   Object activeLens = GlassInteractionTest.field(a.nav, "lens");
+   if (Build.VERSION.SDK_INT >= 33) {
+     assertNotNull("HWUI used RuntimeShader", GlassInteractionTest.field(activeLens, "gpu"));
+     assertEquals(Boolean.FALSE, GlassInteractionTest.field(activeLens, "gpuFailed"));
+   } else {
+     assertNotNull("Android 12L used the optical mesh", GlassInteractionTest.field(activeLens, "mesh"));
+   }
+   a.changeAppearance(a.appearance.withPrism(0).withRefraction(0),false);
+   SubjectPlannerFlowTest.idle(80); frames(6);
+   Bitmap unbent = dock("03-glyph-bend-zero");
+   RectF r = GlassInteractionTest.rect(a.nav, "rect");
+   float den = a.getResources().getDisplayMetrics().density;
+   float hw = r.width()*.5f, hh = r.height()*.5f;
+   int peak=0, mildPeak=0, centralPeak=0, chromatic=0, moved=0, vacated=0, gained=0;
+   long sum=0, mildSum=0;
+   // Sample only real glyphs, not captions or the plate boundary. A second
+   // unrefracted pass would keep the old white pixels even when the lens moves them.
+   View icon = ((ViewGroup)a.nav.getChildAt(1)).getChildAt(0);
+   float iconY = icon.getY()+icon.getHeight()*.5f;
+   for (int y=2; y<color.getHeight()-2; y++) {
+     if (Math.abs(y+.5f-iconY)>15*den) continue;
+     for (int x=(int)r.left+1; x<(int)r.right; x++) {
+       float dx=Math.max(0,Math.abs(x+.5f-r.centerX())-(hw-hh));
+       double depth=hh-Math.hypot(dx,y+.5f-r.centerY());
+       if (depth<0) continue;
+       int m=mono.getPixel(x,y), c=color.getPixel(x,y), u=unbent.getPixel(x,y);
+       int diff=Math.abs((Color.red(c)-Color.blue(c))-(Color.red(m)-Color.blue(m)));
+       if (depth>hh*.86) centralPeak=Math.max(centralPeak,diff);
+       if (depth<hh*.67) {
+         int p=mild.getPixel(x,y);
+         int small=Math.abs((Color.red(p)-Color.blue(p))-(Color.red(m)-Color.blue(m)));
+         mildPeak=Math.max(mildPeak,small); mildSum+=small; sum+=diff;
+         peak=Math.max(peak,diff); if (diff>12) chromatic++;
+       }
+       if (depth>1.5f*den) {
+         if (GlassInteractionTest.metric(m,u)>18) moved++;
+         if (Color.green(u)>170 && Color.green(m)<100) vacated++;
+         if (Color.green(m)>170 && Color.green(u)<100) gained++;
+       }
+     }
+   }
+   System.out.println("API"+Build.VERSION.SDK_INT+" ink moved="+moved+" vacated="+vacated+
+           " gained="+gained+" prism peak="+peak+" rim px="+chromatic+" default/full="+mildSum+"/"+sum);
+   assertTrue("default prism visible but gentler",mildPeak>=3 && mildSum<sum*.75);
+   assertTrue("glyph edges split with prism",peak>=22 && chromatic>=4);
+   assertTrue("clear neutral lens centre",centralPeak<Math.max(14,peak/4));
+   assertTrue("refraction alone moves the white ink",moved>15 && gained>3);
+   assertTrue("no flat duplicate drawn on top",vacated>3);
+   g.point(MotionEvent.ACTION_CANCEL,navOrigin[0]+pick,wy); frames(32);
+   assertEquals("cancel keeps Settings",3,a.tab);
+   assertEquals("cancel restores the original selection",3,((Integer)GlassInteractionTest.field(a.nav,"filledSlot")).intValue());
+
+   // Compare a truly blank field: moving captions on a taller bar are not glints.
+   for (int i=0;i<4;i++) a.nav.getChildAt(i).setAlpha(0f);
+   a.changeAppearance(a.appearance.withPrism(100).withRefraction(100),false);
+   setProbe(0); frames(5);
+   r=GlassInteractionTest.rect(a.nav,"rect");
+   Bitmap[] sides=new Bitmap[2];
+   float x=navOrigin[0]+r.centerX();
+   for (int i=0;i<2;i++) {
+     float y=navOrigin[1]+r.centerY()+(i==0?-12:12)*den;
+     g.point(MotionEvent.ACTION_DOWN,x,y); frames(24);
+     sides[i]=dock("flat-hold-"+i);
+     g.point(MotionEvent.ACTION_CANCEL,x,y); frames(32);
+   }
+   assertEquals("no travelling highlight on a flat field",0,changed(sides[0],sides[1],r,5));
+ }
+
+ @Test public void heldRimStillTransmitsTheActualPageOutsideTheRail() throws Exception {
+   open(); preset("liquid"); frames(24);
    int[] origin=SubjectPlannerFlowTest.loc(a.nav);
    float x=origin[0]+a.nav.getWidth()*.5f,y=origin[1]+a.nav.getHeight()*.5f;
    g.point(MotionEvent.ACTION_DOWN,origin[0]+a.nav.getWidth()*.875f,y);
    g.point(MotionEvent.ACTION_MOVE,x,y);frames(32);
-   a.changeAppearance(new AppearancePrefs.Config(AppearancePrefs.Style.LIQUID,84,0,0),false);
-   SubjectPlannerFlowTest.idle(80);frames(6);Bitmap zero=dock("sharp-no-optics");
-   a.changeAppearance(a.appearance.withPrism(100).withRefraction(100),false);
-   SubjectPlannerFlowTest.idle(80);frames(6);Bitmap full=dock("sharp-max-optics");
-   Object lens=GlassInteractionTest.field(a.nav,"lens");
-   if(Build.VERSION.SDK_INT>=33){assertNotNull(GlassInteractionTest.field(lens,"gpu"));assertEquals(Boolean.FALSE,GlassInteractionTest.field(lens,"gpuFailed"));}
-   else assertNotNull(GlassInteractionTest.field(lens,"mesh"));
-   Bitmap sample=(Bitmap)GlassInteractionTest.field(a.nav,"base");assertNotNull(sample);
-   int gx=a.bar.opticalGutter(),gy=a.bar.opticalGutterY();
-   for(int slot=0;slot<4;slot++){
-     ViewGroup cell=(ViewGroup)a.nav.getChildAt(slot);
-     int icons=0,letters=0,mismatch=0;
-     int split=cell.getChildAt(1).getTop();
-     for(int yy=a.dp(6);yy<zero.getHeight()-a.dp(6);yy++){
-       for(int xx=cell.getLeft();xx<cell.getRight();xx++){
-         int background=sample.getPixel(xx+gx,yy+gy);
-         assertTrue("no bright ink in the optical texture",Color.green(background)<140);
-         int before=zero.getPixel(xx,yy),after=full.getPixel(xx,yy);
-         boolean p=Color.green(before)>125,q=Color.green(after)>125;
-         if(p){if(yy<split)icons++;else letters++;}
-         if(p!=q)mismatch++;
-         if(p && q)assertTrue("no RGB split in the ink",Math.abs(Color.red(after)-Color.blue(after))<=3);
-       }
-     }
-     assertTrue("visible icon and caption in cell "+slot,icons>25 && letters>8);
-     assertTrue("stable ink with optics at both extremes: "+mismatch,mismatch<=3);
-   }
    // Exercise the background independently: light at the exposed glass edge
    // must still respond to changes in the real underlying page.
    int gutter=a.dp(8);setProbe(4);frames(6);Bitmap magenta=windowTile(a.nav,gutter,null);

@@ -28,7 +28,7 @@ final class AppearanceSettingsView {
     private String detail(Style s){switch(s){
         case FROSTED:return tr("Softens details inside the lens.","Размывает детали внутри линзы.");
         case SOLID:return tr("An opaque tab indicator with no distortion.","Непрозрачная капсула вкладки без преломления.");
-        default:return tr("A clear lens that bends the background.","Прозрачная линза, которая преломляет фон.");}}
+        default:return tr("The lens bends tab icons and labels.","Линза преломляет значки и подписи вкладок.");}}
     private void label(String t){a.child(a.body,a.text(t,14,MUTED,true),WRAP,18,3,18,7);}
     void render(){
         // Keep the optic sample visible WHILE the sliders are being adjusted. On a
@@ -60,7 +60,7 @@ final class AppearanceSettingsView {
         FrameLayout.LayoutParams shell=a.f(-1,a.dockHeight(),Gravity.CENTER,0,0,0,0);shell.height+=2*gy;previewPanel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);stage.addView(previewPanel,shell);
         previewNav=new LiquidTabBar(a,previewPanel,previewIndex,i->previewIndex=i);previewNav.setTag("appearance-preview-nav");previewPanel.front.addView(previewNav,a.f(-1,-1,Gravity.CENTER,0,0,0,0));previewPanel.afterCapture=previewNav::backdropChanged;
         stage.setFocusable(true);stage.setContentDescription(tr("Live preview. Activate to move the lens without changing tabs.","Предпросмотр. Нажми, чтобы передвинуть линзу, не покидая настройки."));stage.setOnClickListener(v->{previewIndex=(previewIndex+1)%4;previewNav.select(previewIndex,true);});
-        a.child(previewHost,a.text(tr("Drag the lens. Only the background bends.","Потяни линзу. Преломляется только фон."),12,DIM,false),WRAP,18,6,18,16);
+        a.child(previewHost,a.text(tr("Drag the lens slowly between tabs.","Медленно проведи линзу между вкладками."),12,DIM,false),WRAP,18,6,18,16);
         label(tr("Lens style","Стиль линзы"));LinearLayout styles=a.group();
         for(Style s:Style.values()){
             int ix=index(s);if(ix>0)a.line(styles,14,0);LinearLayout row=a.row();a.pad(row,14,9,13,9);row.setMinimumHeight(a.dp(62));row.setTag("appearance-preset-"+(s==Style.LIQUID?"liquid":s==Style.FROSTED?"frosted":"solid"));choices[ix]=row;styles.addView(row,a.lp(-1,WRAP));
@@ -72,7 +72,7 @@ final class AppearanceSettingsView {
         }
         label(tr("Lens optics","Оптика линзы"));LinearLayout optics=a.group();
         addSlider(optics,0,tr("Transparency","Прозрачность"),tr("How much detail shows through the selected lens.","Сколько деталей видно сквозь линзу выбранной вкладки."),"transparency");
-        addSlider(optics,1,tr("Refraction","Преломление"),tr("How much the lifted edge bends the background.","Как сильно край поднятой линзы искривляет фон."),"refraction");
+        addSlider(optics,1,tr("Refraction","Преломление"),tr("How strongly the lens bends icons and text.","Как сильно линза искажает значки и текст."),"refraction");
         addSlider(optics,2,tr("Prism","Призма"),tr("Color fringes along edges inside the lens.","Цветная кайма на контрастных границах внутри линзы."),"prism");
         disabledNote=a.text(tr("The solid lens has no optical effects. Choose a glass style to adjust them.","У сплошной капсулы нет оптических эффектов. Чтобы их настроить, выбери стекло."),13,MUTED,false);
         a.child(a.body,disabledNote,WRAP,18,0,18,12);

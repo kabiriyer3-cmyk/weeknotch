@@ -27,7 +27,7 @@ public final class LiquidLens {
     public LiquidLens(Context c){density=Math.max(.25f,c.getResources().getDisplayMetrics().density);rim.setStyle(Paint.Style.STROKE);setAppearance(AppearancePrefs.load(c));}
     void setDockContour(boolean enabled){dockContour=enabled;}
     void setShapeWobble(float taper,float tip){this.taper=taper;this.tip=tip;}
-    /** The dock supplies filtered scenery. Its foreground is drawn separately by LiquidTabBar. */
+    /** For a nav whose glass underlay was filtered *before* capturing the sharp foreground glyphs. */
     void setPrecomposedBackdrop(boolean pre){if(pre!=precomposed){precomposed=pre;setAppearance(config);}}
     void setAppearance(AppearancePrefs.Config c){
         if(c==null)return;boolean refilter=config==null||config.style!=c.style;config=c;

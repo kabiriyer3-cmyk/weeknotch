@@ -3,7 +3,7 @@ package com.weeknotch.app;
 import android.graphics.Path;
 import android.graphics.RectF;
 
-/** One measured circular cap profile for the flat hardware, the lifted glass, and the tab centres. */
+/** One measured circular cap profile for the flat hardware, the lifted glass, and its ink mask. */
 final class DockStadium {
     static float radius(RectF r){return Math.min(r.width(),r.height())*.5f;}
     static void outline(Path p,RectF b){

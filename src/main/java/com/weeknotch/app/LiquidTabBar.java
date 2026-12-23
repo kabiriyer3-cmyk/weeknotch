@@ -41,7 +41,7 @@ final class LiquidTabBar extends ViewGroup {
         glass.bindTabs(this);
         chosen=clampIndex(initial);filledSlot=chosen;motion.snap(chosen);
         for(int i=0;i<4;i++){final int ix=i;names[i]=a.tabName(i);FrameLayout b=new FrameLayout(a);
-            WIcon ico=new WIcon(a,DOCK_ART[i],MainActivity.WHITE,a.navIconSize());icons[i]=ico;ico.setFilled(i==filledSlot);FrameLayout.LayoutParams il=new FrameLayout.LayoutParams(-1,-1);il.bottomMargin=Math.round(18*den);b.addView(ico,il);b.addView(caption(a,i),captionFrame());b.setContentDescription(names[i]);b.setFocusable(true);b.setSelected(i==chosen);
+            WIcon ico=new WIcon(a,DOCK_ART[i],MainActivity.WHITE,a.navIconSize());icons[i]=ico;ico.setFilled(i==filledSlot);FrameLayout.LayoutParams il=new FrameLayout.LayoutParams(-1,-1);il.bottomMargin=Math.round(DockMetrics.ICON_BOTTOM*den);b.addView(ico,il);b.addView(caption(a,i),captionFrame());b.setContentDescription(names[i]);b.setFocusable(true);b.setSelected(i==chosen);
             b.setOnClickListener(v->commit(ix));b.setOnLongClickListener(v->{a.openMenu();return true;});
             b.setAccessibilityDelegate(new AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View v,AccessibilityNodeInfo n){super.onInitializeAccessibilityNodeInfo(v,n);n.setClassName("android.widget.RadioButton");n.setCheckable(true);n.setChecked(chosen==ix);n.setSelected(chosen==ix);n.setCollectionItemInfo(AccessibilityNodeInfo.CollectionItemInfo.obtain(0,1,ix,1,false,chosen==ix));}});
             addView(b);
@@ -60,23 +60,22 @@ final class LiquidTabBar extends ViewGroup {
         t.setAutoSizeTextTypeUniformWithConfiguration(min,max,1,android.util.TypedValue.COMPLEX_UNIT_PX);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);paintCaption(i,i==filledSlot);return t;}
-    private FrameLayout.LayoutParams captionFrame(){FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,Math.round(15*den),Gravity.BOTTOM);p.bottomMargin=Math.round(10*den);p.leftMargin=Math.round(2*den);p.rightMargin=Math.round(2*den);return p;}
+    private FrameLayout.LayoutParams captionFrame() {
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(-1,
+                Math.round(DockMetrics.LABEL_HEIGHT * den), Gravity.BOTTOM);
+        p.bottomMargin = Math.round(DockMetrics.LABEL_BOTTOM * den);
+        // Leave room for the curved shoulders below each icon.
+        p.leftMargin = p.rightMargin = Math.round(6 * den);
+        return p;
+    }
     private void paintCaption(int i,boolean on){if(captions[i]!=null)captions[i].setTextColor(on?MainActivity.WHITE:0xffa6a6a6);}
     private int clampIndex(int i){return Math.max(0,Math.min(3,i));}
     private float step(){return geometry.step;}
     private float center(int index){return geometry.center(index);}
     private float raw(float x){return geometry.index(x);}
-    private void sizeGeometry(int w, int h) {
-        int window = host.availableWidth();
-        int basis = host.dp(DockMetrics.pressBasis(window));
-        int planned = host.dp(DockMetrics.width(window));
-        // If a nested preview is externally constrained, subtract only that
-        // extra constraint, not the intentional compacting of the dock.
-        geometry.size(w, h, Math.max(1, basis - Math.max(0, planned - w)));
-    }
-    @Override protected void onMeasure(int ws,int hs){int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h);sizeGeometry(w,h);
+    @Override protected void onMeasure(int ws,int hs){int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h);geometry.size(w,h);
         for(int i=0;i<4;i++){int cell=Math.max(1,geometry.boundary(i+1)-geometry.boundary(i));getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cell,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));}}
-    @Override protected void onLayout(boolean change,int l,int t,int r,int b){sizeGeometry(getWidth(),getHeight());
+    @Override protected void onLayout(boolean change,int l,int t,int r,int b){geometry.size(getWidth(),getHeight());
         for(int i=0;i<4;i++){int x=geometry.boundary(i),right=x+getChildAt(i).getMeasuredWidth();View child=getChildAt(i);child.layout(x,0,right,getHeight());
             // Equal optical centres, even when a slot measures a fractional pixel.
             child.setTranslationX(geometry.center(i)-(x+right)*.5f);}

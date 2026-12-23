@@ -65,14 +65,15 @@ public class AppearanceFlowTest {
    frames(12);
    assertNull("no capture for the initial idle tab",GlassInteractionTest.field(a.nav,"base"));
    float d = a.getResources().getDisplayMetrics().density;
-   assertEquals("compact rail at 390dp",270f,a.nav.getWidth()/d,.55f);
+   assertEquals("slim rail at 390dp",302f,a.nav.getWidth()/d,.55f);
+   assertEquals("rail height",52f,a.nav.getHeight()/d,.55f);
    for(int slot=0;slot<4;slot++) {
      if (slot!=a.tab) g.go(slot);
      frames(34);
      assertLayer(a.nav,false);
      RectF rest=GlassInteractionTest.rect(a.nav,"rect");
-     assertEquals(64.93f,rest.width()/d,.25f);
-     assertEquals(57.53f,rest.height()/d,.25f);
+     assertEquals(73.50f,rest.width()/d,.25f);
+     assertEquals(43.99f,rest.height()/d,.25f);
      Bitmap before=dock("rest-"+slot);
      int[] origin=SubjectPlannerFlowTest.loc(a.nav);
      float x=origin[0]+rest.centerX(), y=origin[1]+rest.centerY();
@@ -80,9 +81,10 @@ public class AppearanceFlowTest {
      assertLayer(a.nav,true);
      assertOpticalInk(a.nav,a.bar);
      RectF pressed=GlassInteractionTest.rect(a.nav,"rect");
-     assertEquals("same width as 1.3.4",85.95f,pressed.width()/d,.25f);
-     assertEquals("same height as 1.3.4",76.16f,pressed.height()/d,.25f);
-     assertEquals("uniform expansion",rest.width()/rest.height(),pressed.width()/pressed.height(),.005f);
+     assertEquals("lifted width",87.75f,pressed.width()/d,.25f);
+     assertEquals("lifted height",58.24f,pressed.height()/d,.25f);
+     assertEquals("the cap grows equally on both axes",pressed.width()-rest.width(),
+             pressed.height()-rest.height(),.05f*d);
      assertEquals("no side shift",rest.centerX(),pressed.centerX(),.6f*d);
      Bitmap active=dock("pressed-"+slot);
      assertTrue("real icon pixels change during contact",changed(before,active,rest,45)>20);

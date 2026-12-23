@@ -41,25 +41,21 @@ final class DockStadium {
     }
     final RectF outer=new RectF(),lens=new RectF();
     int width, height;
-    private int pressBasis;
     float inset, innerW, innerH, heldW, heldH, first, step=1, taper, tip;
-    void size(int w, int h, int basis) {
-        if (w == width && h == height && basis == pressBasis) return;
+    void size(int w, int h) {
+        if (w == width && h == height) return;
         width = Math.max(0, w);
         height = Math.max(0, h);
-        pressBasis = basis;
         outer.set(0, 0, width, height);
         inset = DockMetrics.inset(width, height);
-        float available = Math.max(1f, width - 2f * inset);
-        heldW = Math.min(Math.max(1, width), DockMetrics.heldWidth(basis, height));
-        heldH = Math.max(1f, height * DockMetrics.HELD_HEIGHT);
-        innerW = Math.min(available, heldW * DockMetrics.REST_SCALE);
+        innerW = DockMetrics.slotWidth(width, height);
         innerH = Math.max(1f, height - 2f * inset);
-        // Centre each endpoint in its rounded cap on narrow screens. The
-        // extra touch room belongs to the cell, not to the visible indicator.
-        float endSpan = Math.min(available, Math.max(innerW, innerH));
-        first = inset + endSpan * .5f;
-        step = Math.max(.001f, (available - endSpan) / 3f);
+        heldW = DockMetrics.heldWidth(width, height);
+        heldH = Math.max(1f, height * DockMetrics.HELD_HEIGHT);
+        // Use the same four equal cells for the ink, hit testing and lens.
+        // At the two ends the inner and outer semicircles are concentric.
+        step = innerW;
+        first = inset + step * .5f;
         pose(0, 0);
     }
     float center(float slot){return first+slot*step;}
@@ -73,8 +69,7 @@ final class DockStadium {
         // width remains intact. No scaling, pushing or invalidating the independent plus.
         float travel=.25f+.75f*Math.min(1,Math.min(slot,3-slot)*3f);
         float elastic=Math.max(-.030f,Math.min(.115f,strain))*travel;
-        // Interpolate equal-aspect stadiums, independent of the selected slot.
-        // Only transient motion/impact can strain them; the rail never changes.
+        // Lift the pill evenly on all sides; travel and impact deform only the lens.
         float neutral = (innerW + (heldW - innerW) * lift) * .5f;
         float hw = neutral * (1 + elastic + impact);
         float hh = (innerH + (heldH - innerH) * lift) * .5f * (1 - .91f*elastic - .79f*impact);

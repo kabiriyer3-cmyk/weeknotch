@@ -26,7 +26,7 @@ public class NavGlyphFamilyTest {
   Ink[][] forms=new Ink[4][2];double[] off=new double[4],on=new double[4];
   for(int s=0;s<4;s++){if(s!=a.tab)d.choose(s);d.frames(5);Bitmap im=d.snap("native-tabs-"+s);
    for(int i=0;i<5;i++){
-    WIcon iv=i<4?ico[i]:plus;View hit=i<4?a.nav.getChildAt(i):a.add.front.getChildAt(0);assertEquals(KEYS[i],iv.name);assertEquals(26f,iv.size,0f);
+    WIcon iv=i<4?ico[i]:plus;View hit=i<4?a.nav.getChildAt(i):a.add.front.getChildAt(0);assertEquals(KEYS[i],iv.name);assertEquals(24f,iv.size,0f);
     if(i<4){android.widget.TextView label=(android.widget.TextView)((ViewGroup)hit).getChildAt(1);
       assertEquals(LABEL[i],label.getText().toString());
       assertTrue("the resized glyph stays above its caption",(iv.getHeight()+iv.size*den)*.5f<=label.getTop()+.5f);

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WeekPlannerMotion" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@anim/wn_planner_open</item>
+        <item name="android:windowExitAnimation">@anim/wn_planner_close</item>
+    </style>
+</resources>

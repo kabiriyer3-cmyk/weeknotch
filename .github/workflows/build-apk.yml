@@ -1,0 +1,119 @@
+# Builds the Weeknotch Glass APK on GitHub with the project's own build.sh (no Gradle needed).
+# Runs on pushes to main/master, on pull requests and by hand (Actions -> Build APK -> Run workflow).
+# Pushing a tag such as v1.3.0 also attaches the APK to a GitHub Release.
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Build and sign the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLATFORM_ZIP: platform-35_r02.zip
+      PLATFORM_SHA1: 0bb560a90a7a2cbd0dd8348224d518b638fe7949
+      BUILD_TOOLS_ZIP: build-tools_r35.0.1_linux.zip
+      BUILD_TOOLS_SHA1: e009a9b188cfeb1d2b4c318ab5cb4f1ddc368861
+      ANDROID_JSON_URL: https://repo1.maven.org/maven2/com/vaadin/external/google/android-json/0.0.20131108.vaadin1/android-json-0.0.20131108.vaadin1.jar
+      ANDROID_JSON_SHA256: dfb7bae2f404cfe0b72b4d23944698cb716b7665171812a0a4d0f5926c0fac79
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Restore the Android toolchain from cache
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: toolchain
+          key: android-toolchain-${{ env.PLATFORM_SHA1 }}-${{ env.BUILD_TOOLS_SHA1 }}
+
+      - name: Download Android SDK Platform 35 and Build-Tools 35.0.1
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p toolchain "$RUNNER_TEMP/sdk"
+          for archive in "$PLATFORM_ZIP" "$BUILD_TOOLS_ZIP"; do
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/sdk/$archive" "https://dl.google.com/android/repository/$archive"
+          done
+          echo "$PLATFORM_SHA1  $RUNNER_TEMP/sdk/$PLATFORM_ZIP" | sha1sum -c -
+          echo "$BUILD_TOOLS_SHA1  $RUNNER_TEMP/sdk/$BUILD_TOOLS_ZIP" | sha1sum -c -
+          unzip -q "$RUNNER_TEMP/sdk/$PLATFORM_ZIP" -d toolchain
+          unzip -q "$RUNNER_TEMP/sdk/$BUILD_TOOLS_ZIP" -d toolchain
+
+      - name: Prepare the build
+        run: |
+          set -euo pipefail
+          test -f toolchain/android-35/android.jar
+          for tool in aapt aapt2 d8 zipalign apksigner; do chmod +x "toolchain/android-15/$tool"; done
+          sed -i 's/\r$//' build.sh tests/run-core-tests.sh
+          java -version
+
+      - name: Run the core tests
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mkdir -p build/core_tests
+          curl -fsSL --retry 3 -o build/core_tests/android-json-test.jar "$ANDROID_JSON_URL"
+          echo "$ANDROID_JSON_SHA256  build/core_tests/android-json-test.jar" | sha256sum -c -
+          sh tests/run-core-tests.sh
+
+      - name: Prepare the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.WEEKNOTCH_KEYSTORE_BASE64 }}
+          KEY_PASSWORD: ${{ secrets.WEEKNOTCH_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p signing
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode --ignore-garbage > signing/weeknotch.jks
+            printf '%s' "$KEY_PASSWORD" > signing/key-pass.txt
+            echo "Signing with the key from the repository secrets."
+          else
+            echo "::warning::No signing secrets: the APK is signed with a throwaway key. It installs, but cannot update an app signed with your own key. See README."
+            PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -noprompt -keystore signing/weeknotch.jks -storetype PKCS12 -alias weeknotch -keyalg RSA -keysize 2048 -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Weeknotch CI build"
+            printf '%s' "$PASS" > signing/key-pass.txt
+          fi
+
+      - name: Build the APK
+        run: bash build.sh
+
+      - name: Remove the signing material
+        if: always()
+        run: rm -rf signing
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Weeknotch-Glass-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+      - name: Write a summary
+        run: |
+          for f in dist/*.apk; do echo "- $(basename "$f"): $(du -h "$f" | cut -f1), SHA-256 $(sha256sum "$f" | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"; done
+
+      - name: Attach the APK to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.apk

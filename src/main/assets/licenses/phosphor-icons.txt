@@ -1,0 +1,54 @@
+Weeknotch uses selected Phosphor vector icons, packaged locally.
+Source: @phosphor-icons/core 2.1.1; https://github.com/phosphor-icons/core
+Converted from SVG to Android VectorDrawable. Calendar-plus uses a solid header.
+Subject avatars use the Bold and Fill weights: math-operations, compass-tool,
+chart-bar, feather, chats-circle, translate, book-open-text, scroll, code, atom,
+flask, globe-hemisphere-west, person-simple-run, plant, palette, music-notes,
+scales, wrench, chart-line-up, shield-check, planet and users-three.
+
+MIT License
+
+Copyright (c) 2023 Phosphor Icons
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+Included images:
+wn_ph_clock: clock / regular
+wn_ph_clock_fill: clock / fill
+wn_ph_calendar: calendar-dots / regular
+wn_ph_calendar_fill: calendar-dots / fill
+wn_ph_notebook: notebook / regular
+wn_ph_notebook_fill: notebook / fill
+wn_ph_gear: gear-six / regular
+wn_ph_gear_fill: gear-six / fill
+wn_ph_calendar_plus: calendar-plus / regular
+wn_ph_edit: note-pencil / regular
+wn_ph_dots: dots-three / regular
+wn_ph_dots_bold: dots-three / bold
+wn_ph_plus: plus / regular
+wn_ph_plus_bold: plus / bold
+wn_ph_left: caret-left / regular
+wn_ph_left_bold: caret-left / bold
+wn_ph_right: caret-right / regular
+wn_ph_right_bold: caret-right / bold
+wn_ph_both: caret-up-down / regular
+wn_ph_both_bold: caret-up-down / bold
+wn_ph_check: check / regular
+wn_ph_check_bold: check / bold

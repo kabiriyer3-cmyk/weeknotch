@@ -1,0 +1,8 @@
+# Local toolchain, build output and private signing material never belong in git.
+/toolchain/
+/build/
+/dist/
+/signing/
+*.jks
+*.keystore
+key-pass.txt

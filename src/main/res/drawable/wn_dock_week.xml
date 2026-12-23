@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Weeknotch original. Dock-only optics, 24-unit grid; filled details are transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.79" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8.65,4.14H15.35C19.10,4.14 21.05,6.12 21.05,9.74V15.52C21.05,19.13 19.13,21.03 15.44,21.03H8.56C4.87,21.03 2.95,19.13 2.95,15.52V9.74C2.95,6.12 4.90,4.14 8.65,4.14Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.82" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.71,2.38V5.70M16.29,2.38V5.70" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.57" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M5.28,9.12H18.72" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M6.93,13.3a1.07,1.07 0 1,0 2.14,0a1.07,1.07 0 1,0 -2.14,0ZM10.97,13.3a1.07,1.07 0 1,0 2.14,0a1.07,1.07 0 1,0 -2.14,0ZM15.01,13.3a1.07,1.07 0 1,0 2.14,0a1.07,1.07 0 1,0 -2.14,0ZM6.93,17.22a1.07,1.07 0 1,0 2.14,0a1.07,1.07 0 1,0 -2.14,0Z" />
+</vector>

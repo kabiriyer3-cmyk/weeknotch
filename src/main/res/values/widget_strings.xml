@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wn_compact">Lesson countdown · Glass</string>
+    <string name="wn_agenda">Now and next · Glass</string>
+    <string name="wn_compact_desc">Current lesson or break and a live countdown.</string>
+    <string name="wn_agenda_desc">See the current lesson and the next one side by side.</string>
+    <string name="wn_preview_state">In class</string>
+    <string name="wn_preview_subject">Mathematics</string>
+    <string name="wn_preview_bell">Bell · 09:45</string>
+    <string name="wn_preview_next">Up next</string>
+    <string name="wn_preview_next_subject">Physics</string>
+    <string name="wn_preview_start">Starts · 10:00</string>
+</resources>

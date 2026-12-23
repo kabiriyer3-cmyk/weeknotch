@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wn_compact">До звонка · Glass</string>
+    <string name="wn_agenda">Сейчас и дальше · Glass</string>
+    <string name="wn_compact_desc">Текущий урок или перемена и обратный отсчёт.</string>
+    <string name="wn_agenda_desc">Текущий и следующий урок рядом.</string>
+    <string name="wn_preview_state">Идёт урок</string>
+    <string name="wn_preview_subject">Математика</string>
+    <string name="wn_preview_bell">Звонок · 09:45</string>
+    <string name="wn_preview_next">Далее</string>
+    <string name="wn_preview_next_subject">Физика</string>
+    <string name="wn_preview_start">Начало · 10:00</string>
+</resources>

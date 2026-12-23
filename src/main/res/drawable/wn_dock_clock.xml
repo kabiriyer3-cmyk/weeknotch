@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Weeknotch original. Dock-only optics, 24-unit grid; filled details are transparent. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.84" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M2.92,12a9.08,9.08 0 1,0 18.16,0a9.08,9.08 0 1,0 -18.16,0Z" />
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.86" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M12,7.05V11.65Q12,12 12.32,12.19L16.05,14.4" />
+</vector>

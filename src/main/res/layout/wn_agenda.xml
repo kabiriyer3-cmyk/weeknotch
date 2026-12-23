@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/wn_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/wn_widget_bg" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="8dp" android:paddingBottom="8dp" android:orientation="horizontal" android:gravity="center_vertical">
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.1" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="16dp" android:layout_height="13dp" android:layout_marginEnd="5dp" android:src="@drawable/wn_widget_mark" android:importantForAccessibility="no"/>
+        <TextView android:id="@+id/wn_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:textSize="11sp" android:textColor="#b5b5b5" android:fontFamily="sans-serif-medium" android:text="@string/wn_preview_state"/>
+    </LinearLayout> 
+    <TextView android:id="@+id/wn_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:textSize="16sp" android:textColor="#ededed" android:fontFamily="sans-serif-medium" android:text="@string/wn_preview_subject" android:layout_marginTop="3dp"/>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp">
+    <TextView android:id="@+id/wn_static" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:textSize="27sp" android:textColor="#f5f5f5" android:fontFamily="sans-serif-medium" android:text="13:00" android:fontFeatureSettings="tnum"/>
+        <Chronometer android:id="@+id/wn_timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:countDown="true" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:textColor="#f5f5f5" android:textSize="27sp"/>
+    </FrameLayout>
+    <TextView android:id="@+id/wn_caption" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:textSize="11sp" android:textColor="#aaa9aa" android:fontFamily="sans-serif" android:text="@string/wn_preview_bell" android:layout_marginTop="1dp"/>
+    </LinearLayout>
+    <TextView android:id="@+id/wn_divider" android:layout_width="1dp" android:layout_height="64dp" android:layout_marginStart="9dp" android:layout_marginEnd="12dp" android:importantForAccessibility="no" android:background="#303030"/>
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        
+        <TextView android:id="@+id/wn_next_status" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:textSize="11sp" android:textColor="#b5b5b5" android:fontFamily="sans-serif-medium" android:text="@string/wn_preview_next"/>
+    </LinearLayout>
+    <TextView android:id="@+id/wn_next_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:textSize="16sp" android:textColor="#ededed" android:fontFamily="sans-serif-medium" android:text="@string/wn_preview_next_subject" android:layout_marginTop="3dp"/>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp">
+    <TextView android:id="@+id/wn_next_static" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:textSize="24sp" android:textColor="#f5f5f5" android:fontFamily="sans-serif-medium" android:text="28:00" android:fontFeatureSettings="tnum"/>
+        <Chronometer android:id="@+id/wn_next_timer" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" android:countDown="true" android:includeFontPadding="false" android:singleLine="true" android:ellipsize="end" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:textColor="#f5f5f5" android:textSize="24sp"/>
+    </FrameLayout>
+    <TextView android:id="@+id/wn_next_caption" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:singleLine="true" android:ellipsize="end" android:includeFontPadding="false" android:textSize="11sp" android:textColor="#aaa9aa" android:fontFamily="sans-serif" android:text="@string/wn_preview_start" android:layout_marginTop="2dp"/>
+    </LinearLayout>
+</LinearLayout>

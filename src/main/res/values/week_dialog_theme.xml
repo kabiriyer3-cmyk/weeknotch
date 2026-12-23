@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="WeekContextTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:colorAccent">#e4e4e4</item>
+        <item name="android:colorControlHighlight">#24ffffff</item>
+    </style>
+    <!-- Scope the monochrome interaction colors to our own windows and fields.
+         Android permission prompts, document pickers and notification channels stay system owned. -->
+    <style name="WeekDialogTheme" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:colorAccent">#e4e4e4</item>
+        <item name="android:colorControlActivated">#e4e4e4</item>
+        <item name="android:colorControlHighlight">#24ffffff</item>
+        <item name="android:textColorHighlight">#5c838383</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+    <style name="WeekInputTheme" parent="AppTheme">
+        <item name="android:colorAccent">#e4e4e4</item>
+        <item name="android:colorControlActivated">#e4e4e4</item>
+        <item name="android:colorControlHighlight">#24ffffff</item>
+        <item name="android:textColorHighlight">#5c838383</item>
+    </style>
+</resources>

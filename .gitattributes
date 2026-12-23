@@ -1,2 +1,3 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Scripts and workflows keep Unix line endings so they run on Linux runners.
+*.sh text eol=lf
+*.yml text eol=lf

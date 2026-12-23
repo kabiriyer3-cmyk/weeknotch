@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Entrance is driven by the actual content view (never two overlapping
+         window animations); dismissal is a noninteractive surface transition. -->
+    <style name="WeekModalMotion" parent="@android:style/Animation">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@anim/wn_modal_exit</item>
+    </style>
+</resources>

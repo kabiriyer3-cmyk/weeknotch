@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+<resources><style name="WeeknotchBase" parent="@android:style/Theme.Material.NoActionBar">
     <item name="android:windowNoTitle">true</item>
-    <item name="android:windowBackground">#0f0f0f</item>
-    <item name="android:statusBarColor">#0f0f0f</item>
-    <item name="android:navigationBarColor">#0f0f0f</item>
+    <item name="android:windowBackground">#0d0d0d</item>
+    <item name="android:statusBarColor">#0d0d0d</item>
+    <item name="android:navigationBarColor">#0d0d0d</item>
     <item name="android:windowLightStatusBar">false</item>
     <item name="android:windowLightNavigationBar">false</item>
     <item name="android:colorAccent">#70A8FF</item>
     <item name="android:fontFamily">sans-serif</item>
-</style></resources>
+</style>
+<style name="AppTheme" parent="WeeknotchBase"/>
+</resources>

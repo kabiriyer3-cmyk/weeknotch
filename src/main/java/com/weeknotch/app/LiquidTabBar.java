@@ -20,7 +20,7 @@ final class LiquidTabBar extends ViewGroup {
     private final int[] navOrigin=new int[2],otherOrigin=new int[2];
     private float clearance; private final LiquidLens lens;private final DockStadium geometry;private final RectF rect,dest=new RectF();
     private final Paint layerPaint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    private final LensTilt tilt=new LensTilt();private final Path lensCutout=new Path();private final Paint focusPaint=new Paint(1);private float fingerX,fingerY;
+    private final LensTilt tilt=new LensTilt();private final Paint focusPaint=new Paint(1);private float fingerX,fingerY;
     private final float den; private final int slop; private final String[] names=new String[4]; private final WIcon[] icons=new WIcon[4];
     private int chosen,filledSlot,pointer=-1,detent; private boolean opaque; private boolean drag,aborted;
     private float downX,downY,offset,lastContactF;private boolean suppressWall; private long lastFrame,lastHaptic,lastEvent,contactTime; private Bitmap base;
@@ -30,7 +30,7 @@ final class LiquidTabBar extends ViewGroup {
         setWillNotDraw(false);setClipToOutline(false);setClipToPadding(false);setClipChildren(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);setFocusable(false);
         chosen=clampIndex(initial);filledSlot=chosen;motion.snap(chosen);
         for(int i=0;i<4;i++){final int ix=i;names[i]=a.tabName(i);FrameLayout b=new FrameLayout(a);
-            WIcon ico=new WIcon(a,DOCK_ART[i],MainActivity.WHITE,a.navIconSize());icons[i]=ico;ico.setFilled(i==filledSlot);FrameLayout.LayoutParams il=new FrameLayout.LayoutParams(-1,-1);il.bottomMargin=Math.round(15*den);b.addView(ico,il);b.addView(caption(a,i),captionFrame());b.setContentDescription(names[i]);b.setFocusable(true);b.setSelected(i==chosen);
+            WIcon ico=new WIcon(a,DOCK_ART[i],MainActivity.WHITE,a.navIconSize());icons[i]=ico;ico.setFilled(i==filledSlot);FrameLayout.LayoutParams il=new FrameLayout.LayoutParams(-1,-1);il.bottomMargin=Math.round(18*den);b.addView(ico,il);b.addView(caption(a,i),captionFrame());b.setContentDescription(names[i]);b.setFocusable(true);b.setSelected(i==chosen);
             b.setOnClickListener(v->commit(ix));b.setOnLongClickListener(v->{a.openMenu();return true;});
             b.setAccessibilityDelegate(new AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View v,AccessibilityNodeInfo n){super.onInitializeAccessibilityNodeInfo(v,n);n.setClassName("android.widget.RadioButton");n.setCheckable(true);n.setChecked(chosen==ix);n.setSelected(chosen==ix);n.setCollectionItemInfo(AccessibilityNodeInfo.CollectionItemInfo.obtain(0,1,ix,1,false,chosen==ix));}});
             addView(b);
@@ -41,10 +41,15 @@ final class LiquidTabBar extends ViewGroup {
     // Each tab names itself under its glyph, so nobody has to guess what an icon means.
     private final TextView[] captions=new TextView[4];
     private TextView caption(Context c,int i){TextView t=new TextView(c);captions[i]=t;t.setText(names[i]);t.setGravity(Gravity.CENTER);t.setIncludeFontPadding(false);t.setMaxLines(1);
-        t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,10);
-        t.setAutoSizeTextTypeUniformWithConfiguration(7,10,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP,11);
+        // Let longer Russian names fit on small screens even at large system font scales.
+        // The accessible name of the tab itself is always the full translated string.
+        int min=Math.max(1,Math.round(7*den));
+        int max=Math.max(min+1,Math.round(Math.min(t.getTextSize(),12*den)));
+        t.setAutoSizeTextTypeUniformWithConfiguration(min,max,1,android.util.TypedValue.COMPLEX_UNIT_PX);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);paintCaption(i,i==filledSlot);return t;}
-    private FrameLayout.LayoutParams captionFrame(){FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,Math.round(13*den),Gravity.BOTTOM);p.bottomMargin=Math.round(7*den);p.leftMargin=Math.round(2*den);p.rightMargin=Math.round(2*den);return p;}
+    private FrameLayout.LayoutParams captionFrame(){FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,Math.round(15*den),Gravity.BOTTOM);p.bottomMargin=Math.round(10*den);p.leftMargin=Math.round(2*den);p.rightMargin=Math.round(2*den);return p;}
     private void paintCaption(int i,boolean on){if(captions[i]!=null)captions[i].setTextColor(on?MainActivity.WHITE:0xffa6a6a6);}
     private int clampIndex(int i){return Math.max(0,Math.min(3,i));}
     private float step(){return geometry.step;}
@@ -54,8 +59,7 @@ final class LiquidTabBar extends ViewGroup {
         for(int i=0;i<4;i++){int cell=Math.max(1,geometry.boundary(i+1)-geometry.boundary(i));getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cell,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));}}
     @Override protected void onLayout(boolean change,int l,int t,int r,int b){geometry.size(getWidth(),getHeight(),den);
         for(int i=0;i<4;i++){int x=geometry.boundary(i),right=x+getChildAt(i).getMeasuredWidth();View child=getChildAt(i);child.layout(x,0,right,getHeight());
-            // Preserve a true even pitch independent of the integer layout lattice. Mirror
-            // this <0.5-pixel correction into the optical input, not just the live glyphs.
+            // Equal optical centres, even when a slot measures a fractional pixel.
             child.setTranslationX(geometry.center(i)-(x+right)*.5f);}
         updateClearance();
         if(change||base==null)post(()->{updateClearance();backdropChanged();});}
@@ -81,19 +85,17 @@ final class LiquidTabBar extends ViewGroup {
         int gx=glass.opticalGutter(),gy=glass.opticalGutterY(),bw=w+2*gx,bh=h+2*gy;
         if(base==null||base.getWidth()!=bw||base.getHeight()!=bh){base=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);base.setHasAlpha(false);cacheCanvas=new Canvas(base);}
         int outer=cacheCanvas.save();cacheCanvas.translate(gx,gy);glass.paintBackdrop(cacheCanvas,w,h,layerPaint);cacheCanvas.restoreToCount(outer);
-        // Only the moving capsule owns the optical material, never the fixed rail or Add.
-        glass.finishLensInput(cacheCanvas,base,layerPaint);outer=cacheCanvas.save();cacheCanvas.translate(gx,gy);
-        for(int i=0;i<4;i++){View b=getChildAt(i);if(b.getWidth()==0)continue;int save=cacheCanvas.save();cacheCanvas.translate(b.getX(),0);icons[i].draw(cacheCanvas);TextView cap=captions[i];if(cap!=null&&cap.getWidth()>0){cacheCanvas.translate(cap.getLeft(),cap.getTop());cap.draw(cacheCanvas);}cacheCanvas.restoreToCount(save);}
-        cacheCanvas.restoreToCount(outer);dest.set(-gx,-gy,w+gx,h+gy);lens.setBackdrop(base,dest);dirty();
+        // Only the rail and the page enter the shader / mesh. Text and vectors must
+        // never enter this bitmap, including during a drag across a neighbouring tab.
+        glass.finishLensInput(cacheCanvas,base,layerPaint);
+        dest.set(-gx,-gy,w+gx,h+gy);lens.setBackdrop(base,dest);dirty();
     }
     void scrollImpulse(int dy){if(dy!=0&&MainActivity.animations()){tilt.nudge(dy/(den*32f));dirty();}}
-    // One white-filled target at a time; all other real glyphs are outlines.
-    // Repaint the same WIcons into the optical underlay only when a detent changes, never
-    // per frame. Thus the active badge is refracted, not an extra flat duplicate over glass.
     private void presentGlyph(int to){
         to=clampIndex(to);if(to==filledSlot)return;
-        int previous=filledSlot;filledSlot=to;icons[previous].setFilled(false);icons[to].setFilled(true);paintCaption(previous,false);paintCaption(to,true);
-        backdropChanged();
+        int previous=filledSlot;filledSlot=to;
+        icons[previous].setFilled(false);icons[to].setFilled(true);
+        paintCaption(previous,false);paintCaption(to,true);
     }
     private void settleTo(int to,boolean animate){
         if(!animate||!MainActivity.animations()){motion.snap(to);jelly.clear();contactTime=lastFrame=0;}
@@ -123,7 +125,7 @@ final class LiquidTabBar extends ViewGroup {
             if(!drag&&Math.abs(dx)>slop){drag=true;getParent().requestDisallowInterceptTouchEvent(true);}
             if(drag||(Math.abs(dx)>.55f*den&&Math.abs(dx)>=Math.abs(dy))){for(int i=Math.max(0,e.getHistorySize()-8);i<e.getHistorySize();i++){long tm=e.getHistoricalEventTime(i);if(tm>lastEvent)followSample(e.getHistoricalX(p,i),tm);}
                 float f=raw(fingerX)-offset;followSample(fingerX,e.getEventTime());int d=RailSpring.pick(f,3);presentGlyph(d);if(d!=detent){detent=d;long tm=SystemClock.uptimeMillis();if(tm-lastHaptic>=66&&MainActivity.animations()){performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);lastHaptic=tm;}}dirty();}return true;}
-        case MotionEvent.ACTION_UP:{int p=e.findPointerIndex(pointer);if(!aborted&&p>=0&&e.getY(p)>=-slop&&e.getY(p)<=getHeight()+slop){int ix=RailSpring.pick(raw(e.getX(p))-(drag?offset:0),3);if(!drag)getChildAt(ix).performClick();else commit(ix);}else settleTo(chosen,true);pointer=-1;drag=false;getParent().requestDisallowInterceptTouchEvent(false);dirty();return true;}
+        case MotionEvent.ACTION_UP:{int p=e.findPointerIndex(pointer);if(!aborted&&p>=0&&e.getY(p)>=-slop&&e.getY(p)<=getHeight()+slop){int ix=RailSpring.pick(raw(e.getX(p))-(drag?offset:0),3);if(!drag)getChildAt(ix).performClick();else commit(ix);}else if(!aborted)abort();pointer=-1;drag=false;getParent().requestDisallowInterceptTouchEvent(false);dirty();return true;}
         case MotionEvent.ACTION_CANCEL:abort();pointer=-1;return true;
         default:return true;}
     }
@@ -154,12 +156,12 @@ final class LiquidTabBar extends ViewGroup {
         if(moving){postInvalidateOnAnimation();glass.postInvalidateOnAnimation();}else lastFrame=0;
     }
     @Override protected void dispatchDraw(Canvas canvas){
-        if(opaque||base==null||rect.isEmpty()){super.dispatchDraw(canvas);return;}
-        DockStadium.outline(lensCutout,rect,geometry.taper,geometry.tip);
-        int save=canvas.save();canvas.clipOutPath(lensCutout);super.dispatchDraw(canvas);canvas.restoreToCount(save);
+        // One normal foreground pass above every material. No lens-shaped cutout,
+        // duplicated glyph or RGB fringing along the edge of a moving selection.
+        super.dispatchDraw(canvas);
         // Accessibility/keyboard focus remains a sharp UI affordance, independent of the sampled ink.
         if(!isInTouchMode())for(int i=0;i<getChildCount();i++){View v=getChildAt(i);if(v.isFocused()){focusPaint.setStyle(Paint.Style.STROKE);focusPaint.setStrokeWidth(Math.max(1,den));focusPaint.setColor(0xe4c6deff);float inset=2.4f*den;canvas.drawRoundRect(v.getLeft()+inset,inset,v.getRight()-inset,getHeight()-inset,getHeight()/2f,getHeight()/2f,focusPaint);break;}}
     }
-    @Override protected void onDetachedFromWindow(){pointer=-1;motion.snap(chosen);jelly.clear();lastFrame=contactTime=0;lens.clearBackdrop();base=null;cacheCanvas=null;super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){pointer=-1;aborted=drag=false;presentGlyph(chosen);motion.snap(chosen);jelly.clear();lastFrame=contactTime=0;lens.clearBackdrop();base=null;cacheCanvas=null;super.onDetachedFromWindow();}
 
 }

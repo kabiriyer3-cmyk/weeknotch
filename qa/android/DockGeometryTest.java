@@ -131,10 +131,11 @@ public class DockGeometryTest {
    double wire=med(rim),perDp=med(rimIntegral),glass=med(lip);
    double relativeH=h/(double)wp;
    System.out.printf(Locale.ROOT,"Reference weight API%d %dpx: fixed plate H %.1fdp / %.2f%% of screen width, slab outline Δ%.0f energy %.1f luma·dp, capsule outline Δ%.0f.%n",Build.VERSION.SDK_INT,wp,h/den,relativeH*100,wire,perDp,glass);
-   assertTrue("real enclosure is no longer the heavy 62dp slab: "+h/den+"dp",h/den>=48&&h/den<=54.3);
+   assertEquals("room for both icon and label",68f,h/den,.55f);
+   assertEquals("rail adapts to available width",wp/den<400?290f:324f,w/den,.55f);
    assertTrue("fixed rail and plus must be centred as one compact group",Math.abs(l-(wp-(loc(a.add)[0]+a.add.getWidth())))<=1.2f*den);
    float full=(loc(a.add)[0]+a.add.getWidth()-l)/(float)wp;
-   assertTrue("reference-calibrated overall group leaves breathing room rather than spanning ~94% of the screen: "+full,full>=.78f&&full<=.892f);
+   assertTrue("a larger centred group with safe end margins: "+full,full>=.92f&&full<=.955f);
    float gap=(loc(a.add)[0]-(l+w))/den;assertTrue("Add remains separated from the four-tab rail",gap>=10.9&&gap<=13.1);
    assertTrue("flat plate must not recover a prominent outline at either end of the luminance profile: "+wire+" / "+perDp,wire<=4&&perDp<=4);
    assertTrue("low-contrast glass edge, not the old second chrome wire: "+glass,glass<=8);
@@ -162,7 +163,7 @@ public class DockGeometryTest {
    if(checkTracking)assertEquals(info+": finger pursues detent directly, no opposite visual lean",expectedX,(l+r)/2,1.4f+1.4f*den);
    assertTrue(info+": independent add control unobstructed",r<loc(a.add)[0]-den);
    float liftTop=ny-t,liftBottom=b-(ny+a.nav.getHeight());System.out.printf(Locale.ROOT,"  actual overhang %.2f/%.2f dp top/bottom; %.2f/%.2f dp beyond left/right terminals%n",liftTop/den,liftBottom/den,(nx-l)/den,(r-nx-a.nav.getWidth())/den);
-   assertTrue(info+": held face must visibly protrude ABOVE AND BELOW the fixed outer nav, no parent clipping: "+liftTop+"/"+liftBottom,liftTop>=.85f*den&&liftBottom>=.85f*den &&liftTop<=4.2f*den+.5f&&liftBottom<=4.2f*den+.5f);
+   assertTrue(info+": held face must visibly protrude ABOVE AND BELOW the fixed outer nav, no parent clipping: "+liftTop+"/"+liftBottom,liftTop>=.85f*den&&liftBottom>=.85f*den &&liftTop<=.07f*a.nav.getHeight()+.5f&&liftBottom<=.07f*a.nav.getHeight()+.5f);
    if(phase.contains("left"))assertTrue(info+": left terminal projects visibly past the fixed side wall",nx-l>=2.0f*den && l>.20f*den);
    if(phase.contains("right"))assertTrue(info+": right terminal projects visibly past the fixed side wall",r-(nx+a.nav.getWidth())>=2.0f*den);
    for(float hfrac:new float[]{.22f,.46f,.64f}){float dy=hh*hfrac;float uL=sideAt(photo,bare,cx,cy-dy,hw,-1),uR=sideAt(photo,bare,cx,cy-dy,hw,1),dL=sideAt(photo,bare,cx,cy+dy,hw,-1),dR=sideAt(photo,bare,cx,cy+dy,hw,1);assertTrue(info+": four real chord tips",Float.isFinite(uL+uR+dL+dR));assertEquals(info+": mirror-symmetric upper chord",cx,(uL+uR)/2,1.6f+.48f*den);assertEquals(info+": mirror-symmetric lower chord",cx,(dL+dR)/2,1.6f+.48f*den);assertEquals(info+": no directional wedge or lopsided upper/lower curvature",uR-uL,dR-dL,2.1f+.55f*den);}

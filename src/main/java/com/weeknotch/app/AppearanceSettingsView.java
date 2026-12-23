@@ -42,24 +42,25 @@ final class AppearanceSettingsView {
         a.child(previewHost,a.text(tr("Live preview","Предпросмотр"),14,MUTED,true),WRAP,18,1,18,6);
         // Sample the same compact rail as the actual dock. The surrounding
         // patterned area remains visible and gives the lifted capsule room.
-        final int gx=a.dp(22),gy=a.dp(8);
+        final int gx=a.dp(22),gy=a.dp(DockMetrics.GUTTER_Y);
         FrameLayout stage=new FrameLayout(a){
             @Override protected void onMeasure(int widthSpec,int heightSpec){
                 if(previewPanel!=null&&View.MeasureSpec.getMode(widthSpec)!=View.MeasureSpec.UNSPECIFIED){
                     int w=View.MeasureSpec.getSize(widthSpec),rail=Math.max(1,Math.min(a.dp(a.barWidth()),w-2*a.dp(24)));
                     previewPanel.getLayoutParams().width=Math.min(w,rail+2*gx);
+                    previewPanel.getLayoutParams().height=a.dp(a.dockHeight())+2*gy;
                 }
                 super.onMeasure(widthSpec,heightSpec);
             }
         };
         stage.setTag("appearance-preview");stage.setBackground(a.shape(0xff151923,18,BR));stage.setClipToOutline(true);
-        a.child(previewHost,stage,91,5,0,5,0);
+        a.child(previewHost,stage,96,5,0,5,0);
         Pattern source=new Pattern(a);source.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);stage.addView(source,a.f(-1,-1,Gravity.CENTER,0,0,0,0));
         previewPanel=new GlassPanel(a,source,40);previewPanel.enableElasticRail(gx,gy);
         FrameLayout.LayoutParams shell=a.f(-1,a.dockHeight(),Gravity.CENTER,0,0,0,0);shell.height+=2*gy;previewPanel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);stage.addView(previewPanel,shell);
         previewNav=new LiquidTabBar(a,previewPanel,previewIndex,i->previewIndex=i);previewNav.setTag("appearance-preview-nav");previewPanel.front.addView(previewNav,a.f(-1,-1,Gravity.CENTER,0,0,0,0));previewPanel.afterCapture=previewNav::backdropChanged;
         stage.setFocusable(true);stage.setContentDescription(tr("Live preview. Activate to move the lens without changing tabs.","Предпросмотр. Нажми, чтобы передвинуть линзу, не покидая настройки."));stage.setOnClickListener(v->{previewIndex=(previewIndex+1)%4;previewNav.select(previewIndex,true);});
-        a.child(previewHost,a.text(tr("Drag the lens to try it. The bar itself stays opaque.","Потяни линзу. Сама панель всегда непрозрачная."),12,DIM,false),WRAP,18,6,18,16);
+        a.child(previewHost,a.text(tr("Drag the lens. Only the background bends.","Потяни линзу. Преломляется только фон."),12,DIM,false),WRAP,18,6,18,16);
         label(tr("Lens style","Стиль линзы"));LinearLayout styles=a.group();
         for(Style s:Style.values()){
             int ix=index(s);if(ix>0)a.line(styles,14,0);LinearLayout row=a.row();a.pad(row,14,9,13,9);row.setMinimumHeight(a.dp(62));row.setTag("appearance-preset-"+(s==Style.LIQUID?"liquid":s==Style.FROSTED?"frosted":"solid"));choices[ix]=row;styles.addView(row,a.lp(-1,WRAP));
@@ -71,13 +72,20 @@ final class AppearanceSettingsView {
         }
         label(tr("Lens optics","Оптика линзы"));LinearLayout optics=a.group();
         addSlider(optics,0,tr("Transparency","Прозрачность"),tr("How much detail shows through the selected lens.","Сколько деталей видно сквозь линзу выбранной вкладки."),"transparency");
-        addSlider(optics,1,tr("Refraction","Преломление"),tr("How strongly the lens bends lines.","Насколько линза искривляет линии."),"refraction");
+        addSlider(optics,1,tr("Refraction","Преломление"),tr("How much the lifted edge bends the background.","Как сильно край поднятой линзы искривляет фон."),"refraction");
         addSlider(optics,2,tr("Prism","Призма"),tr("Color fringes along edges inside the lens.","Цветная кайма на контрастных границах внутри линзы."),"prism");
         disabledNote=a.text(tr("The solid lens has no optical effects. Choose a glass style to adjust them.","У сплошной капсулы нет оптических эффектов. Чтобы их настроить, выбери стекло."),13,MUTED,false);
         a.child(a.body,disabledNote,WRAP,18,0,18,12);
         reset=a.center(tr("Reset appearance","Сбросить оформление"),14,ACCENT,true);reset.setTag("appearance-reset");reset.setBackground(a.shape(PANEL,18,BR));a.child(a.body,reset,48,14,0,14,7);
         a.action(reset,reset.getText().toString(),()->{a.changeAppearance(AppearancePrefs.defaults(),true);a.toast(tr("Default appearance restored","Оформление по умолчанию восстановлено"));});
         a.child(a.body,a.text(tr("Only the tab lens is reset. Your timetable stays the same.","Сбрасывается только оформление линзы. Расписание не изменится."),12,DIM,false),WRAP,18,0,18,9);
+        label(tr("On launch","При запуске"));
+        LinearLayout launch=a.group();
+        LiquidSwitch enabled=a.toggleRow(launch,tr("Play intro","Заставка"),LaunchFold.enabled(a),
+                value->LaunchFold.setEnabledForLaunch(a,value));
+        enabled.setTag("appearance-intro");
+        TextView replay=a.setting(launch,tr("Preview intro","Посмотреть заставку"),"","right",a::playIntro);
+        ((View)replay.getParent()).setTag("appearance-intro-preview");
         sync(a.appearance);applyMaterial(a.appearance);previewPanel.post(previewPanel::refresh);
     }
     private static int index(Style s){return s==Style.LIQUID?0:s==Style.FROSTED?1:2;}

@@ -26,13 +26,18 @@ public class NavGlyphFamilyTest {
   Ink[][] forms=new Ink[4][2];double[] off=new double[4],on=new double[4];
   for(int s=0;s<4;s++){if(s!=a.tab)d.choose(s);d.frames(5);Bitmap im=d.snap("native-tabs-"+s);
    for(int i=0;i<5;i++){
-    WIcon iv=i<4?ico[i]:plus;View hit=i<4?a.nav.getChildAt(i):a.add.front.getChildAt(0);assertEquals(KEYS[i],iv.name);
+    WIcon iv=i<4?ico[i]:plus;View hit=i<4?a.nav.getChildAt(i):a.add.front.getChildAt(0);assertEquals(KEYS[i],iv.name);assertEquals(26f,iv.size,0f);
+    if(i<4){android.widget.TextView label=(android.widget.TextView)((ViewGroup)hit).getChildAt(1);
+      assertEquals(LABEL[i],label.getText().toString());
+      assertTrue("the resized glyph stays above its caption",(iv.getHeight()+iv.size*den)*.5f<=label.getTop()+.5f);
+      assertTrue("label fits",label.getLayout()!=null&&label.getLayout().getEllipsisCount(0)==0);
+    }
     AccessibilityNodeInfo node=hit.createAccessibilityNodeInfo();assertTrue("visible target speaks independent action "+i,node.getContentDescription()!=null&&node.getContentDescription().toString().contains(LABEL[i])&&node.isClickable());
     Rect q=new Rect();node.getBoundsInScreen(q);assertTrue("touch target, not visual icon, is at least 48×48dp: "+q,q.width()>=48*den-.6f&&q.height()>=48*den-.6f);
     if(i<4)assertTrue("one selected tab, no false states",node.isCheckable()&&node.isChecked()==(i==s));else assertFalse(node.isCheckable());
     int[] offxy=DockGeometryTest.loc(iv);int cx=offxy[0]+iv.getWidth()/2,cy=offxy[1]+iv.getHeight()/2-d.roi.top;
     Ink ink=new Ink(im,cx,cy,radius);float ww=(ink.r+1-ink.l)/den,hh=(ink.b+1-ink.t)/den;double weight=ink.count/(den*den);
-    assertTrue(KEYS[i]+" visible well-sized silhouette: "+ww+"×"+hh+"dp",ww>=14.0&&hh>=13.0&&ww<=23.1&&hh<=23.1);
+    assertTrue(KEYS[i]+" visible well-sized silhouette: "+ww+"×"+hh+"dp",ww>=14.0&&hh>=13.0&&ww<=24.5&&hh<=24.5);
     assertTrue(KEYS[i]+" readable neutral light, not a muddy fall-through",ink.peak>=222);
     assertTrue(KEYS[i]+" not off-centre within the slot",Math.abs(ink.mx)<1.9*den&&Math.abs(ink.my)<2.05*den);
     if(i<4){int f=i==s?1:0;if(forms[i][f]!=null)assertTrue("inactive icon does not change or light up on another tab",forms[i][f].iou(ink,0)>.92);
@@ -48,6 +53,11 @@ public class NavGlyphFamilyTest {
   int[] n=DockGeometryTest.loc(a.nav);float y=n[1]+a.nav.getHeight()*.5f;d.touch(0,d.xc(3),y);d.touch(2,d.xc(2),y);d.frames(19);Bitmap dragged=d.snap("native-preview-book");assertEquals("drag preview is not a premature page change",3,a.tab);
   for(int i=0;i<4;i++){int[] xy=DockGeometryTest.loc(ico[i]);Ink opt=new Ink(dragged,xy[0]+ico[i].getWidth()/2,xy[1]+ico[i].getHeight()/2-d.roi.top,radius);double yes=opt.iou(forms[i][i==2?1:0],Math.max(1,Math.round(den))),no=opt.iou(forms[i][i==2?0:1],Math.max(1,Math.round(den)));assertTrue(KEYS[i]+": preview follows the lens, expected actual mask "+yes+" other "+no,yes>.60&&yes>no+.025);}
   d.touch(3,d.xc(2),y);d.frames(31);assertEquals(3,a.tab);Bitmap cancel=d.snap("native-cancel-settings");for(int i=0;i<4;i++){int[] xy=DockGeometryTest.loc(ico[i]);Ink opt=new Ink(cancel,xy[0]+ico[i].getWidth()/2,xy[1]+ico[i].getHeight()/2-d.roi.top,radius);assertTrue("Cancel restores correct visible geometry, no double selection",opt.iou(forms[i][i==3?1:0],1)>.88);}
+  d.touch(0,d.xc(3),y);d.touch(2,d.xc(1),y);d.frames(8);
+  assertEquals(1,((Integer)GlassInteractionTest.field(a.nav,"filledSlot")).intValue());
+  d.touch(1,d.xc(1),n[1]-40*den);
+  assertEquals("rejected release restores the original highlight immediately",3,((Integer)GlassInteractionTest.field(a.nav,"filledSlot")).intValue());
+  d.frames(26);assertEquals(3,a.tab);
   int[] p=DockGeometryTest.loc(a.add);float x=p[0]+a.add.getWidth()*.5f;d.touch(0,x,y);DockGeometryTest.idle(18);d.touch(1,x,y);DockGeometryTest.idle(65);assertTrue("separate Add opens an actual chooser without activating a tab",a.quickDialog.isShowing()&&a.tab==3);a.quickDialog.dismiss();
  }
  @Test @Config(qualifiers="en-w390dp-h844dp-port-mdpi") public void liveIconsAt390dp()throws Exception{screen(390,844);}

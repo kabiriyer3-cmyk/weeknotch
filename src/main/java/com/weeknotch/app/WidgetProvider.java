@@ -35,6 +35,7 @@ public class WidgetProvider extends AppWidgetProvider {
     }
     static PendingIntent open(Context ctx) {
         Intent i=new Intent(Intent.ACTION_MAIN).setClass(ctx,MainActivity.class).addCategory(Intent.CATEGORY_LAUNCHER)
+            .putExtra(LaunchFold.DIRECT,true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         return PendingIntent.getActivity(ctx,101,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
     }

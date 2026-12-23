@@ -30,6 +30,15 @@ public final class MainActivity extends Activity {
  static final int IMPORT=501,EXPORT=502,BELLPERM=503;
  final Handler handler=new Handler(Looper.getMainLooper());
  FrameLayout root,surface,header,dock,menuLayer;LinearLayout stack,body;ScrollView scroll;
+ private LaunchFold intro;
+ void playIntro(){
+     if(intro!=null||isFinishing()||isDestroyed())return;
+     if(!animations()){toast(tr("Animations are disabled in Android.","Анимации отключены в настройках Android."));return;}
+     ViewGroup content=findViewById(android.R.id.content);
+     intro=new LaunchFold(this,()->intro=null);
+     content.addView(intro,MATCH,MATCH);
+ }
+ private void stopIntro(){if(intro!=null)intro.dismiss();}
  private PageMotion pageMotion;private int pageDirection=1;
  GlassPanel bar,add,popup;LiquidTabBar nav;LiquidSwitch bellSwitch,formatSwitch;TextView mainTimer,nextTimer,exactValue;Track track;
  LessonEditor editor;SubjectLibraryView shelf;WeekPlannerView planner;DayFlowView dayFlow;ContextSelector quickDialog;List<SubjectStore.Subject> subjects=new ArrayList<>();String dayKey="",weekKey="";long epochMinute=Long.MIN_VALUE;
@@ -45,9 +54,10 @@ public final class MainActivity extends Activity {
      if(b!=null){tab=b.getInt("tab",0);expanded=b.getInt("sel",expanded);weekOffset=b.getInt("weekOff",0);appearanceOpen=tab==3&&b.getBoolean("appearanceOpen");settingsScroll=b.getInt("settingsScroll");}
      Window w=getWindow();w.setStatusBarColor(Color.TRANSPARENT);w.setNavigationBarColor(Color.TRANSPARENT);if(Build.VERSION.SDK_INT>=29){w.setStatusBarContrastEnforced(false);w.setNavigationBarContrastEnforced(false);}
      if(Build.VERSION.SDK_INT>=30){View decor=w.getDecorView();w.setDecorFitsSystemWindows(false);decor.post(()->{WindowInsetsController wc=decor.getWindowInsetsController();if(wc!=null)wc.setSystemBarsAppearance(0,WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS);});}else w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-     root=new FrameLayout(this);root.setBackgroundColor(BG);setContentView(root);root.setOnApplyWindowInsetsListener((v,ins)->{int l,t,r,bt;if(Build.VERSION.SDK_INT>=30){android.graphics.Insets a=ins.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());l=a.left;t=a.top;r=a.right;bt=a.bottom;}else{l=ins.getSystemWindowInsetLeft();t=ins.getSystemWindowInsetTop();r=ins.getSystemWindowInsetRight();bt=ins.getSystemWindowInsetBottom();}if(root.getPaddingTop()!=t||root.getPaddingBottom()!=bt||root.getPaddingLeft()!=l||root.getPaddingRight()!=r)root.setPadding(l,t,r,bt);return ins;});
+     root=new FrameLayout(this);root.setBackgroundColor(BG);setContentView(root);root.setOnApplyWindowInsetsListener((v,ins)->{int l,t,r,bt;if(Build.VERSION.SDK_INT>=30){android.graphics.Insets a=ins.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());l=a.left;t=a.top;r=a.right;bt=a.bottom;}else{l=ins.getSystemWindowInsetLeft();t=ins.getSystemWindowInsetTop();r=ins.getSystemWindowInsetRight();bt=ins.getSystemWindowInsetBottom();}if(root.getPaddingTop()!=t||root.getPaddingBottom()!=bt||root.getPaddingLeft()!=l||root.getPaddingRight()!=r){root.setPadding(l,t,r,bt);sizeDock();updateGlass();}return ins;});
      surface=new FrameLayout(this);surface.setBackgroundColor(BG);root.addView(surface,f(-1,-1,TOP,0,0,0,0));pageMotion=new PageMotion(this,surface);
-     buildPage(false);dock=new DockHitSurface();root.addView(dock,f(-1,dockHeight()+20,BOTTOM,0,0,0,1));buildDock();root.addOnLayoutChangeListener((v,l,t,r,bt,ol,ot,or_,ob)->{if(r-l!=or_-ol||bt-t!=ob-ot){sizeDock();updateGlass();}});root.requestApplyInsets();
+     buildPage(false);dock=new DockHitSurface();root.addView(dock,f(-1,dockHeight()+2*DockMetrics.MARGIN_Y,BOTTOM,0,0,0,1));buildDock();root.addOnLayoutChangeListener((v,l,t,r,bt,ol,ot,or_,ob)->{if(r-l!=or_-ol||bt-t!=ob-ot){sizeDock();updateGlass();}});root.requestApplyInsets();
+     if(LaunchFold.shouldPlay(this,getIntent(),b))playIntro();
      if(b!=null)root.post(()->{if(isFinishing()||isDestroyed())return;
          if(appearanceOpen&&scroll!=null)scroll.scrollTo(0,b.getInt("appearanceScroll"));
          if(b.getBoolean("planner")){planWeek(b.getString("planId"),b.getInt("planDay",todayDay()));if(planner!=null){Bundle state=b.getBundle("plannerUi");if(state!=null)planner.restoreUiState(state);else planner.restoreScroll(b.getInt("planScroll"));}}
@@ -56,13 +66,13 @@ public final class MainActivity extends Activity {
          else if(b.getBoolean("quick"))quickAdd();});
  }
  @Override protected void onResume(){super.onResume();reloadAppearance();WidgetProvider.refresh(this);running=true;epochMinute=Long.MIN_VALUE;syncSettings(false);handler.removeCallbacks(tick);handler.post(tick);}
- @Override protected void onPause(){if(pageMotion!=null)pageMotion.finish();persistAppearance();running=false;handler.removeCallbacks(tick);super.onPause();}
+ @Override protected void onPause(){stopIntro();if(pageMotion!=null)pageMotion.finish();persistAppearance();running=false;handler.removeCallbacks(tick);super.onPause();}
  @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);persistAppearance();b.putBoolean("appearanceOpen",appearanceOpen);b.putInt("settingsScroll",settingsScroll);b.putInt("appearanceScroll",appearanceOpen&&scroll!=null?scroll.getScrollY():0);b.putInt("tab",tab);b.putInt("sel",expanded);b.putInt("weekOff",weekOffset);if(editor!=null&&editor.isShowing())b.putBundle("draft",editor.state());
      if(shelf!=null&&shelf.isShowing())b.putBundle("subjectForm",shelf.draft());
      if(planner!=null&&planner.isShowing()){b.putBoolean("planner",true);b.putInt("planDay",planner.getDay());b.putString("planId",planner.getSelectedId());b.putInt("planScroll",planner.getScrollOffset());b.putBundle("plannerUi",planner.uiState());}
      b.putBoolean("quick",quickDialog!=null&&quickDialog.isShowing());}
- @Override protected void onDestroy(){if(pageMotion!=null)pageMotion.finish();if(root!=null)root.removeCallbacks(appearanceFrame);WeekBanner.release(this);if(quickDialog!=null)quickDialog.dismiss();if(shelf!=null)shelf.dismiss();if(editor!=null)editor.dismiss();if(planner!=null)planner.dismiss();super.onDestroy();}
- @Override public void onBackPressed(){if(menuOpen){closeMenu(true);return;}if(appearanceOpen){leaveAppearance();return;}if(tab!=0){go(0);return;}super.onBackPressed();}
+ @Override protected void onDestroy(){stopIntro();if(pageMotion!=null)pageMotion.finish();if(root!=null)root.removeCallbacks(appearanceFrame);WeekBanner.release(this);if(quickDialog!=null)quickDialog.dismiss();if(shelf!=null)shelf.dismiss();if(editor!=null)editor.dismiss();if(planner!=null)planner.dismiss();super.onDestroy();}
+ @Override public void onBackPressed(){if(intro!=null){stopIntro();return;}if(menuOpen){closeMenu(true);return;}if(appearanceOpen){leaveAppearance();return;}if(tab!=0){go(0);return;}super.onBackPressed();}
  static boolean animations(){return ValueAnimator.areAnimatorsEnabled();}
  int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}int len(int v){return v<0?v:dp(v);}
  String tr(String en,String russian){return ru?russian:en;}Locale loc(){return ru?new Locale("ru"):Locale.ENGLISH;}
@@ -91,7 +101,7 @@ public final class MainActivity extends Activity {
  void buildPage(boolean animate){closeMenu(false);appearanceUi=null;appearanceValue=null;dayFlow=null;mainTimer=null;nextTimer=null;track=null;bellSwitch=null;formatSwitch=null;exactValue=null;dayKey="";
      // Only swap the page subtree. The gesture-owning glass bar, buttons, pointer and spring remain attached.
      boolean move=pageMotion.remove(stack,animate);stack=column();surface.addView(stack,f(-1,-1,TOP,0,0,0,0));header=new FrameLayout(this);stack.addView(header,lp(-1,64));buildHeader();
-     scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);stack.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));scroll.setClipToPadding(false);pad(scroll,0,0,0,dockHeight()+15);body=column();pad(body,0,0,0,2);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));populate();
+     scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);stack.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));scroll.setClipToPadding(false);pad(scroll,0,0,0,DockMetrics.contentBottom(dockHeight()));body=column();pad(body,0,0,0,2);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));populate();
      scroll.setOnScrollChangeListener((View v,int x,int y,int ox,int oy)->{if(nav!=null)nav.scrollImpulse(y-oy);updateGlass();});body.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or_,ob)->updateGlass());surface.post(this::updateGlass);
      if(move)pageMotion.enter(header,scroll,pageDirection);}
  void populate(){if(tab==0)today();else if(tab==1)week();else if(tab==2)shelf.render(body);else if(appearanceOpen){appearanceUi=new AppearanceSettingsView(this);appearanceUi.render();}else settings();}
@@ -104,27 +114,28 @@ public final class MainActivity extends Activity {
  int availableWidth(){int w=root==null?0:Math.round((root.getWidth()-root.getPaddingLeft()-root.getPaddingRight())/getResources().getDisplayMetrics().density);if(w<=0)w=getResources().getConfiguration().screenWidthDp;return w>0?w:390;}
  // The complete dock is one centred cluster, not a row stretched toward
  // opposite screen edges. Nominal dp describe visible faces, never touch halos.
- int navIconSize(){return 24;}
- int dockHeight(){return availableWidth()<340?54:56;}
- private int dockGap(){return availableWidth()<280?6:12;}
- int barWidth(){int w=availableWidth(),h=dockHeight(),gap=dockGap(),room=Math.max(1,w-h-gap);
-     // Four icon slots: 280dp on a 390dp handset. Narrow views shed mostly
-     // rail width; on wide phones the selected capsule gains horizontal room
-     // (315dp rail at 450dp) without sending the separate add to the edge.
-     int target=Math.min(316,280+Math.round((w-390)*(w<=390?.92f:.58f)));
-     return Math.max(1,Math.min(room,Math.max(201,target)));}
- int dockSide(){return Math.max(0,(availableWidth()-barWidth()-dockGap()-dockHeight())/2);}
+ int navIconSize(){return DockMetrics.ICON;}
+ int dockHeight(){return DockMetrics.height(availableWidth());}
+ int barWidth(){return DockMetrics.width(availableWidth());}
+ int dockSide(){return DockMetrics.side(availableWidth());}
  // These insets are capture space for the lifted lens. They do not paint
  // a larger rail or move an icon when it is tapped.
  int railGutter(){return availableWidth()<341?17:22;}
- FrameLayout.LayoutParams railFrame(){int gx=dp(railGutter()),gy=dp(8);FrameLayout.LayoutParams p=f(barWidth(),dockHeight(),START|CENTER_VERTICAL,0,0,0,0);
+ FrameLayout.LayoutParams railFrame(){int gx=dp(railGutter()),gy=dp(DockMetrics.GUTTER_Y);FrameLayout.LayoutParams p=f(barWidth(),dockHeight(),START|CENTER_VERTICAL,0,0,0,0);
      p.width+=2*gx;p.height+=2*gy;p.setMarginStart(dp(dockSide())-gx);return p;}
- private FrameLayout.LayoutParams addFrame(boolean menu){int h=dockHeight();FrameLayout.LayoutParams p=f(h,h,END|(menu?BOTTOM:CENTER_VERTICAL),0,0,0,menu?11:0);p.setMarginEnd(dp(dockSide()));return p;}
- void sizeDock(){if(bar==null||add==null)return;int h=dockHeight();FrameLayout.LayoutParams desired=railFrame(),old=(FrameLayout.LayoutParams)bar.getLayoutParams();
-     if(old.width!=desired.width||old.height!=desired.height||old.getMarginStart()!=desired.getMarginStart()){bar.enableElasticRail(dp(railGutter()),dp(8));bar.setLayoutParams(desired);add.setLayoutParams(addFrame(false));dock.setLayoutParams(f(-1,h+20,BOTTOM,0,0,0,1));}}
- void buildDock(){bar=new GlassPanel(this,surface,40);bar.enableElasticRail(dp(railGutter()),dp(8));dock.addView(bar,railFrame());nav=new LiquidTabBar(this,bar,tab,this::go);bar.front.addView(nav,f(-1,-1,CENTER,0,0,0,0));bar.afterCapture=nav::backdropChanged;
+ private FrameLayout.LayoutParams addFrame(boolean menu){int h=dockHeight();FrameLayout.LayoutParams p=f(h,h,END|(menu?BOTTOM:CENTER_VERTICAL),0,0,0,menu?DockMetrics.FACE_BOTTOM:0);p.setMarginEnd(dp(dockSide()));return p;}
+ void sizeDock(){
+     if(bar==null||add==null)return;
+     int h=dockHeight();FrameLayout.LayoutParams desired=railFrame(),old=(FrameLayout.LayoutParams)bar.getLayoutParams();
+     if(old.width!=desired.width||old.height!=desired.height||old.getMarginStart()!=desired.getMarginStart()){
+         bar.enableElasticRail(dp(railGutter()),dp(DockMetrics.GUTTER_Y));bar.setLayoutParams(desired);
+         add.setLayoutParams(addFrame(false));dock.setLayoutParams(f(-1,h+2*DockMetrics.MARGIN_Y,BOTTOM,0,0,0,1));
+         if(scroll!=null)pad(scroll,0,0,0,DockMetrics.contentBottom(h));
+     }
+ }
+ void buildDock(){bar=new GlassPanel(this,surface,40);bar.enableElasticRail(dp(railGutter()),dp(DockMetrics.GUTTER_Y));dock.addView(bar,railFrame());nav=new LiquidTabBar(this,bar,tab,this::go);bar.front.addView(nav,f(-1,-1,CENTER,0,0,0,0));bar.afterCapture=nav::backdropChanged;
      add=new GlassPanel(this,surface,40);dock.addView(add,addFrame(false));add.front.addView(ib("dock-add",tr("Add to timetable","Добавить в расписание"),navIconSize(),this::quickAdd),f(-1,-1,CENTER,0,0,0,0));GlassPanel.join(bar,add);paintAppearance();}
- // Invisible vertical comfort margins preserve a 62dp target on everyday
+ // Invisible vertical comfort margins extend the visible targets on
  // phones without fattening the rail. Standard TouchDelegate would retarget a
  // below-edge tab tap to the *whole rail's centre*. Keep the real finger X and
  // subsequent displacement instead. Ordinary in-bounds touches remain native.
@@ -146,7 +157,7 @@ public final class MainActivity extends Activity {
  }
  void updateGlass(){if(bar!=null)bar.refresh();if(add!=null)add.refresh();if(popup!=null)popup.refresh();}
  void openMenu(){if(menuOpen){closeMenu(true);return;}menuOpen=true;menuLayer=new FrameLayout(this);root.addView(menuLayer,f(-1,-1,TOP,0,0,0,0));View scrim=new View(this);scrim.setBackgroundColor(0x25000000);menuLayer.addView(scrim,f(-1,-1,TOP,0,0,0,0));scrim.setOnClickListener(v->closeMenu(true));scrim.setContentDescription(tr("Close menu","Закрыть меню"));bar.setVisibility(View.INVISIBLE);if(Build.VERSION.SDK_INT>=31)GlassPanel.Effects.blur(surface,dp(1.6f));
-    View right=ib("dock-add",tr("Add to timetable","Добавить в расписание"),navIconSize(),()->{closeMenu(false);quickAdd();});right.setBackground(shape(0xff1b1b1b,dockHeight()*.5f,0));menuLayer.addView(right,addFrame(true));popup=new GlassPanel(this,surface,25,true);popup.setAppearance(appearance);FrameLayout.LayoutParams paper=f(barWidth(),321,START|BOTTOM,0,0,0,11);paper.setMarginStart(dp(dockSide()));menuLayer.addView(popup,paper);LinearLayout m=column();pad(m,9,8,9,8);popup.front.addView(m,f(-1,-1,TOP,0,0,0,0));LinearLayout h=pair(m,47,10,8);FrameLayout badge=new FrameLayout(this);badge.setBackground(shape(0xff356ebc,16,0));badge.addView(glyph("mark",WHITE,14),f(-1,-1,CENTER,0,0,0,0));h.addView(badge,lp(23,23));pad(grow(h,"Weeknotch",16,WHITE,true),10,0,0,0);h.addView(glyph("both",DIM,16),lp(22,22));line(m,6,6);space(m,5);
+    View right=ib("dock-add",tr("Add to timetable","Добавить в расписание"),navIconSize(),()->{closeMenu(false);quickAdd();});right.setBackground(shape(0xff1b1b1b,dockHeight()*.5f,0));menuLayer.addView(right,addFrame(true));popup=new GlassPanel(this,surface,25,true);popup.setAppearance(appearance);FrameLayout.LayoutParams paper=f(barWidth(),321,START|BOTTOM,0,0,0,DockMetrics.FACE_BOTTOM);paper.setMarginStart(dp(dockSide()));menuLayer.addView(popup,paper);LinearLayout m=column();pad(m,9,8,9,8);popup.front.addView(m,f(-1,-1,TOP,0,0,0,0));LinearLayout h=pair(m,47,10,8);FrameLayout badge=new FrameLayout(this);badge.setBackground(shape(0xff356ebc,16,0));badge.addView(glyph("mark",WHITE,14),f(-1,-1,CENTER,0,0,0,0));h.addView(badge,lp(23,23));pad(grow(h,"Weeknotch",16,WHITE,true),10,0,0,0);h.addView(glyph("both",DIM,16),lp(22,22));line(m,6,6);space(m,5);
     for(int i=0;i<6;i++){final int k=i;String label=i<4?tabName(i):i==4?tr("Add to timetable","Добавить в расписание"):tr("School hours","Школьные часы");String ico=i<4?LiquidTabBar.ICONS[i]:i==4?"plus":"clock";LinearLayout r=pair(m,42,9,7);if(i==tab)r.setBackground(shape(HI,20,0));r.addView(glyph(ico,WHITE,22),lp(29,40));pad(grow(r,label,16,FG,i==tab),10,0,0,0);action(r,label,()->{closeMenu(false);if(k<4)go(k);else if(k==4)quickAdd();else schoolHours();});}
     if(animations()){popup.setPivotX(0);popup.setPivotY(dp(321));popup.setAlpha(.2f);popup.setScaleY(.88f);popup.setTranslationY(dp(8));popup.animate().alpha(1).scaleY(1).translationY(0).setDuration(185).start();}popup.post(this::updateGlass);popup.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED);}
  void closeMenu(boolean anim){if(!menuOpen)return;menuOpen=false;FrameLayout stale=menuLayer;GlassPanel old=popup;menuLayer=null;popup=null;if(Build.VERSION.SDK_INT>=31)GlassPanel.Effects.blur(surface,0);bar.setVisibility(View.VISIBLE);if(anim&&animations())old.animate().alpha(0).scaleY(.92f).translationY(dp(6)).setDuration(105).withEndAction(()->root.removeView(stale)).start();else root.removeView(stale);updateGlass();}
@@ -247,7 +258,7 @@ public final class MainActivity extends Activity {
      formatSwitch=toggleRow(p,tr("24-hour time","24-часовой формат"),ScheduleStore.is24Hour(this),value->{ScheduleStore.set24Hour(this,value);return ScheduleStore.is24Hour(this);});
      TextView widgetValue=setting(p,tr("Home-screen widgets","Виджеты рабочего стола"),"","right",this::widgets);((View)widgetValue.getParent()).setTag("widgets-setting");
      section(tr("Backup","Резервная копия"));p=group();setting(p,tr("Export timetable","Экспорт расписания"),"","right",this::exportSchedule);setting(p,tr("Import timetable","Импорт расписания"),"","right",this::importSchedule);
-     String version="1.3.0";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
+     String version="1.3.2";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
      child(body,center(tr("Weeknotch for Android · v","Weeknotch для Android · v")+version,12,0xff777777,false),WRAP,16,22,16,0);}
  /** A small heading over a settings group, so related rows read as one section. */
  void section(String title){TextView h=text(title,13,DIM,true);if(Build.VERSION.SDK_INT>=28)h.setAccessibilityHeading(true);child(body,h,WRAP,20,10,20,8);}

@@ -16,6 +16,10 @@ compile() {
 compile -encoding UTF-8 -source 8 -target 8 -Xlint:-options -d "$out/engine" \
     "$src/ScheduleEngine.java" "$root/tests/ScheduleEngineTest.java"
 java -cp "$out/engine" com.weeknotch.app.ScheduleEngineTest
+compile -encoding UTF-8 -source 8 -target 8 -Xlint:-options -d "$out/engine" "$src/DockMetrics.java" "$root/tests/DockMetricsTest.java"
+java -cp "$out/engine" com.weeknotch.app.DockMetricsTest
+compile -encoding UTF-8 -source 8 -target 8 -Xlint:-options -d "$out/engine" "$src/FoldMotion.java" "$root/tests/FoldMotionTest.java"
+java -cp "$out/engine" com.weeknotch.app.FoldMotionTest
 if [ ! -f "$json" ]; then
     printf '%s\n' 'Storage tests require test-only android-json. Set ANDROID_JSON_JAR (see script header).' >&2
     exit 2

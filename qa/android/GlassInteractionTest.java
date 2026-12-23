@@ -131,6 +131,7 @@ public class GlassInteractionTest {
    int[] tips=new int[5];for(int j=0;j<5;j++){int tip=Integer.MIN_VALUE;for(int k=0;k<28;k++){int xx=outer-side*k;int yy=cy+j-2;if(metric(full.getPixel(xx,yy),bare.getPixel(xx,yy))>=7){tip=xx;break;}}tips[j]=tip;}
    Arrays.sort(tips);return tips[2];}
  void assertLiftStateNow(boolean outside,String phase)throws Exception{
+    assertEquals(phase+": reduced motion still obeys the contact gate",Boolean.valueOf(outside),field(a.nav,"drewGlass"));
     RectF ff=rect(a.nav,"rect");if(outside)assertTrue(phase+": held protrusion must work without spring interpolation, even at durationScale zero: "+ff,ff.top<-2&&ff.bottom>a.nav.getHeight()+2);
     else assertTrue(phase+": keyboard/rest must not impersonate a held finger: "+ff,ff.top/a.nav.getHeight()>.062f&&ff.top/a.nav.getHeight()<.091f&&ff.bottom<=a.nav.getHeight());
  }
@@ -189,7 +190,7 @@ public class GlassInteractionTest {
  static Stamp actualIcon(Bitmap full,WIcon v){int[] p=loc(v);return new Stamp(full,p[0]+v.getWidth()/2,p[1]+v.getHeight()/2,false);}
  static WIcon findIcon(View v){if(v instanceof WIcon)return (WIcon)v;if(v instanceof ViewGroup){ViewGroup g=(ViewGroup)v;for(int i=0;i<g.getChildCount();i++){WIcon q=findIcon(g.getChildAt(i));if(q!=null)return q;}}return null;}
  static int sampleNegative(Bitmap b,int cx,int cy,float sx,float sy,float px,boolean alpha) {
-    // Look only within 1.4px of the named feature. Subpixel anti-aliasing and the small resting optical magnification can move a 1px line by a pixel.
+    // Look only within 1.4px of the named feature. Subpixel antialiasing can shift a one-pixel line. The idle icon is never refracted.
     double fx=cx+(sx-12f)*px/24f,fy=cy+(sy-12f)*px/24f;int v=255;
     for(int y=(int)Math.floor(fy-1.6);y<=(int)Math.ceil(fy+1.6);y++)for(int x=(int)Math.floor(fx-1.6);x<=(int)Math.ceil(fx+1.6);x++)if(Math.hypot((x+.5)-fx,(y+.5)-fy)<=1.4){
        int c=b.getPixel(x,y);v=Math.min(v,alpha?Color.alpha(c):Math.max(Color.red(c),Math.max(Color.green(c),Color.blue(c))));}

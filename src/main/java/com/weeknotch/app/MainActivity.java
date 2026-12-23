@@ -102,7 +102,7 @@ public final class MainActivity extends Activity {
      // Only swap the page subtree. The gesture-owning glass bar, buttons, pointer and spring remain attached.
      boolean move=pageMotion.remove(stack,animate);stack=column();surface.addView(stack,f(-1,-1,TOP,0,0,0,0));header=new FrameLayout(this);stack.addView(header,lp(-1,64));buildHeader();
      scroll=new ScrollView(this);scroll.setVerticalScrollBarEnabled(false);stack.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));scroll.setClipToPadding(false);pad(scroll,0,0,0,DockMetrics.contentBottom(dockHeight()));body=column();pad(body,0,0,0,2);scroll.addView(body,new ScrollView.LayoutParams(-1,-2));populate();
-     scroll.setOnScrollChangeListener((View v,int x,int y,int ox,int oy)->{if(nav!=null)nav.scrollImpulse(y-oy);updateGlass();});body.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or_,ob)->updateGlass());surface.post(this::updateGlass);
+     scroll.setOnScrollChangeListener((View v,int x,int y,int ox,int oy)->updateGlass());body.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or_,ob)->updateGlass());surface.post(this::updateGlass);
      if(move)pageMotion.enter(header,scroll,pageDirection);}
  void populate(){if(tab==0)today();else if(tab==1)week();else if(tab==2)shelf.render(body);else if(appearanceOpen){appearanceUi=new AppearanceSettingsView(this);appearanceUi.render();}else settings();}
  void refresh(){if(body==null)return;int pos=scroll.getScrollY();body.removeAllViews();populate();ScrollView v=scroll;v.post(()->v.scrollTo(0,pos));updateGlass();}
@@ -133,7 +133,7 @@ public final class MainActivity extends Activity {
          if(scroll!=null)pad(scroll,0,0,0,DockMetrics.contentBottom(h));
      }
  }
- void buildDock(){bar=new GlassPanel(this,surface,40);bar.enableElasticRail(dp(railGutter()),dp(DockMetrics.GUTTER_Y));dock.addView(bar,railFrame());nav=new LiquidTabBar(this,bar,tab,this::go);bar.front.addView(nav,f(-1,-1,CENTER,0,0,0,0));bar.afterCapture=nav::backdropChanged;
+ void buildDock(){bar=new GlassPanel(this,surface,40);bar.enableElasticRail(dp(railGutter()),dp(DockMetrics.GUTTER_Y));dock.addView(bar,railFrame());nav=new LiquidTabBar(this,bar,tab,this::go);bar.front.addView(nav,f(-1,-1,CENTER,0,0,0,0));
      add=new GlassPanel(this,surface,40);dock.addView(add,addFrame(false));add.front.addView(ib("dock-add",tr("Add to timetable","Добавить в расписание"),navIconSize(),this::quickAdd),f(-1,-1,CENTER,0,0,0,0));GlassPanel.join(bar,add);paintAppearance();}
  // Invisible vertical comfort margins extend the visible targets on
  // phones without fattening the rail. Standard TouchDelegate would retarget a
@@ -258,7 +258,7 @@ public final class MainActivity extends Activity {
      formatSwitch=toggleRow(p,tr("24-hour time","24-часовой формат"),ScheduleStore.is24Hour(this),value->{ScheduleStore.set24Hour(this,value);return ScheduleStore.is24Hour(this);});
      TextView widgetValue=setting(p,tr("Home-screen widgets","Виджеты рабочего стола"),"","right",this::widgets);((View)widgetValue.getParent()).setTag("widgets-setting");
      section(tr("Backup","Резервная копия"));p=group();setting(p,tr("Export timetable","Экспорт расписания"),"","right",this::exportSchedule);setting(p,tr("Import timetable","Импорт расписания"),"","right",this::importSchedule);
-     String version="1.3.4";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
+     String version="1.3.5";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
      child(body,center(tr("Weeknotch for Android · v","Weeknotch для Android · v")+version,12,0xff777777,false),WRAP,16,22,16,0);}
  /** A small heading over a settings group, so related rows read as one section. */
  void section(String title){TextView h=text(title,13,DIM,true);if(Build.VERSION.SDK_INT>=28)h.setAccessibilityHeading(true);child(body,h,WRAP,20,10,20,8);}

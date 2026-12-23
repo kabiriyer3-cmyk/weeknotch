@@ -206,7 +206,7 @@ def native_fallback(cache):
         out=Path(work);sep=os.pathsep;cp=lambda files:sep.join(str(f) for f in files)
         subprocess.run(javac+["-source","8","-target","8","-Xlint:-options","-encoding","UTF-8","-bootclasspath",
             cp([tools/"core-lambda-stubs.jar",sdk]),"-d",str(out)]+[str(src/(n+".java")) for n in
-            ("AppearancePrefs","GlassDiffusion","DockStadium","LiquidLens")]+[str(ROOT/"qa/LiquidMeshSmoke.java")],check=True)
+            ("AppearancePrefs","GlassDiffusion","DockMetrics","DockStadium","LiquidLens")]+[str(ROOT/"qa/LiquidMeshSmoke.java")],check=True)
         subprocess.run(["java","-cp",cp([out,sdk]),"com.weeknotch.app.LiquidMeshSmoke"],check=True)
         wrapper=out/"NativeLensTest.java"
         wrapper.write_text("""package com.weeknotch.app;

@@ -40,12 +40,27 @@ final class DockStadium {
         path.close();
     }
     final RectF outer=new RectF(),lens=new RectF();
-    int width,height;float inset,innerW,innerH,first,step=1,taper,tip;
-    void size(int w,int h,float d){
-        if(w==width&&h==height)return;width=Math.max(0,w);height=Math.max(0,h);outer.set(0,0,width,height);
-        inset=Math.min(w*.08f,h*.077f);innerH=Math.max(1,h-2*inset);
-        float available=Math.max(1,w-2*inset);innerW=Math.min(available,Math.max(innerH,available*.25f));
-        first=inset+innerW*.5f;step=Math.max(.001f,(available-innerW)/3f);pose(0,0);
+    int width, height;
+    private int pressBasis;
+    float inset, innerW, innerH, heldW, heldH, first, step=1, taper, tip;
+    void size(int w, int h, int basis) {
+        if (w == width && h == height && basis == pressBasis) return;
+        width = Math.max(0, w);
+        height = Math.max(0, h);
+        pressBasis = basis;
+        outer.set(0, 0, width, height);
+        inset = DockMetrics.inset(width, height);
+        float available = Math.max(1f, width - 2f * inset);
+        heldW = Math.min(Math.max(1, width), DockMetrics.heldWidth(basis, height));
+        heldH = Math.max(1f, height * DockMetrics.HELD_HEIGHT);
+        innerW = Math.min(available, heldW * DockMetrics.REST_SCALE);
+        innerH = Math.max(1f, height - 2f * inset);
+        // Centre each endpoint in its rounded cap on narrow screens. The
+        // extra touch room belongs to the cell, not to the visible indicator.
+        float endSpan = Math.min(available, Math.max(innerW, innerH));
+        first = inset + endSpan * .5f;
+        step = Math.max(.001f, (available - endSpan) / 3f);
+        pose(0, 0);
     }
     float center(float slot){return first+slot*step;}
     float index(float x){return (x-first)/step;}
@@ -58,11 +73,11 @@ final class DockStadium {
         // width remains intact. No scaling, pushing or invalidating the independent plus.
         float travel=.25f+.75f*Math.min(1,Math.min(slot,3-slot)*3f);
         float elastic=Math.max(-.030f,Math.min(.115f,strain))*travel;
-        // Reference proportions are relative to two different surfaces: rest occupies
-        // 84.6% of the rail height; a held lens is 112% of the rail, not 112% of rest.
-        float neutral=innerW*.5f*(1+.23f*lift);
-        float hw=neutral*(1+elastic+impact);
-        float hh=(innerH+(height*1.12f-innerH)*lift)*.5f*(1-.91f*elastic-.79f*impact);
+        // Interpolate equal-aspect stadiums, independent of the selected slot.
+        // Only transient motion/impact can strain them; the rail never changes.
+        float neutral = (innerW + (heldW - innerW) * lift) * .5f;
+        float hw = neutral * (1 + elastic + impact);
+        float hh = (innerH + (heldH - innerH) * lift) * .5f * (1 - .91f*elastic - .79f*impact);
         // Keep the leading contact patch parked while mass behind it compresses. On
         // reversal contact releases by distance, not by an arbitrary animation timer.
         float distance=wall<0?slot:3-slot,grip=wall==0?0:Math.max(0,1-distance/.23f);

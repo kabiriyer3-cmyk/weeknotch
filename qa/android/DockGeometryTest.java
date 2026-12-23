@@ -132,10 +132,10 @@ public class DockGeometryTest {
    double relativeH=h/(double)wp;
    System.out.printf(Locale.ROOT,"Reference weight API%d %dpx: fixed plate H %.1fdp / %.2f%% of screen width, slab outline Δ%.0f energy %.1f luma·dp, capsule outline Δ%.0f.%n",Build.VERSION.SDK_INT,wp,h/den,relativeH*100,wire,perDp,glass);
    assertEquals("room for both icon and label",68f,h/den,.55f);
-   assertEquals("rail adapts to available width",wp/den<400?290f:324f,w/den,.55f);
+   assertEquals("rail adapts to available width",wp/den<400?270f:302f,w/den,.55f);
    assertTrue("fixed rail and plus must be centred as one compact group",Math.abs(l-(wp-(loc(a.add)[0]+a.add.getWidth())))<=1.2f*den);
    float full=(loc(a.add)[0]+a.add.getWidth()-l)/(float)wp;
-   assertTrue("a larger centred group with safe end margins: "+full,full>=.92f&&full<=.955f);
+   assertTrue("a compact centred group with safe end margins: "+full,full>=.875f&&full<=.905f);
    float gap=(loc(a.add)[0]-(l+w))/den;assertTrue("Add remains separated from the four-tab rail",gap>=10.9&&gap<=13.1);
    assertTrue("flat plate must not recover a prominent outline at either end of the luminance profile: "+wire+" / "+perDp,wire<=4&&perDp<=4);
    assertTrue("low-contrast glass edge, not the old second chrome wire: "+glass,glass<=8);
@@ -208,7 +208,10 @@ public class DockGeometryTest {
     // even when an actual tab commit rebuilds the page. It does not intercept gestures.
     View backing=new View(a);backing.setBackgroundColor(C);a.root.addView(backing,a.root.indexOfChild(a.dock),new FrameLayout.LayoutParams(-1,Math.round(115*den),Gravity.BOTTOM));for(int i=0;i<4;i++)a.nav.getChildAt(i).setAlpha(0);idle(90);a.updateGlass();choose(1);frames(6);
     Bitmap bg=shellOnly();RectF quiet=pixelBody(snap("jelly-00-rest"),bg);int[] pos=loc(a.nav);float y=pos[1]+a.nav.getHeight()*.5f;float first=xc(1),next=xc(2);
-    touch(0,first,y);frames(23);RectF full=pixelBody(snap("jelly-01-held"),bg);System.out.printf(Locale.ROOT,"API%d %dpx window pixel silhouettes idle %.2f×%.2f to held %.2f×%.2fdp; W factor %.3f, resting/held H/rail %.3f/%.3f%n",Build.VERSION.SDK_INT,wp,quiet.width()/den,quiet.height()/den,full.width()/den,full.height()/den,full.width()/quiet.width(),quiet.height()/a.nav.getHeight(),full.height()/a.nav.getHeight());assertTrue("measured reference lift is about 1.22× the idle width, 1.32× the idle height",full.width()>1.17f*quiet.width()&&full.width()<1.28f*quiet.width()&&full.height()>1.24f*quiet.height()&&full.height()<1.40f*quiet.height());
+    touch(0,first,y);frames(23);RectF full=pixelBody(snap("jelly-01-held"),bg);System.out.printf(Locale.ROOT,"API%d %dpx window pixel silhouettes idle %.2f×%.2f to held %.2f×%.2fdp; W factor %.3f, resting/held H/rail %.3f/%.3f%n",Build.VERSION.SDK_INT,wp,quiet.width()/den,quiet.height()/den,full.width()/den,full.height()/den,full.width()/quiet.width(),quiet.height()/a.nav.getHeight(),full.height()/a.nav.getHeight());assertEquals("same expanded width as before compacting",screen==390?85.95f:96.41f,full.width()/den,1.5f);
+    assertEquals("same expanded height as before compacting",76.16f,full.height()/den,1.5f);
+    assertEquals("slimmer normal face",screen==390?64.93f:72.82f,quiet.width()/den,1.5f);
+    assertEquals("both axes expand by the same factor",full.height()/quiet.height(),full.width()/quiet.width(),.055f);
     touch(2,next,y);float peak=0;boolean lessTall=false;
     for(int f=0;f<10;f++){if(f!=0)frames(1);RectF now=pixelBody(snap(f==1||f==3?"jelly-02-fast-"+f:null),bg);peak=Math.max(peak,now.width()-full.width());if(now.height()<full.height()-.5f*den)lessTall=true;}
     System.out.printf(Locale.ROOT,"API%d %dpx jelly on held horizontal swipe: widest +%.2fdp, vertical compensation %b%n",Build.VERSION.SDK_INT,wp,peak/den,lessTall);
@@ -228,7 +231,7 @@ public class DockGeometryTest {
    launch(width,height);spacing();frames(7);restWeight(snap("00-rest-today-actual"));int[] n0=loc(a.nav);float y0=n0[1]+a.nav.getHeight()*.5f;
    touch(0,xc(0),y0);frames(18);snap("00-held-today-actual");touch(3,xc(0),y0);frames(32);choose(1);snap("00-rest-week-actual");touch(0,xc(1),y0);frames(18);snap("00-held-week-actual");touch(3,xc(1),y0);frames(30);choose(0);calibrate();boolean strict=!Boolean.getBoolean("WN_QA_BASELINE_ONLY");
    Fit left=fit("01-rest",-1,strict);float y=loc(a.nav)[1]+a.nav.getHeight()*.5f;int[] n=loc(a.nav);float w=a.nav.getWidth();Bitmap bare=shellOnly();RectF quiet=GlassInteractionTest.rect(a.nav,"rect");
-   touch(0,xc(0),y);frames(18);RectF at=held("stationary-left",xc(0),false,bare);assertTrue("actual resting and held silhouettes must match independently measured reference fractions. Old "+quiet+", now "+at,at.width()>=quiet.width()*1.17f&&at.width()<=quiet.width()*1.27f&&at.height()>=a.nav.getHeight()*1.085f&&at.height()<=a.nav.getHeight()*1.16f&&quiet.height()/a.nav.getHeight()>=.82f&&quiet.height()/a.nav.getHeight()<=.88f);
+   touch(0,xc(0),y);frames(18);RectF at=held("stationary-left",xc(0),false,bare);assertTrue("actual resting and held silhouettes must match independently measured reference fractions. Old "+quiet+", now "+at,at.width()>=quiet.width()*1.28f&&at.width()<=quiet.width()*1.37f&&at.height()>=a.nav.getHeight()*1.085f&&at.height()<=a.nav.getHeight()*1.16f&&quiet.height()/a.nav.getHeight()>=.82f&&quiet.height()/a.nav.getHeight()<=.88f);
    // Stationary symmetry/clearance are measured *after* dynamic travel and edge-impact wobble, which DockCollisionTest measures separately in-flight.
    for(float f:new float[]{.32f,.53f,.72f,.41f}){float target=n[0]+w*f;touch(2,target,y);frames(37);held("scrub-"+f,target,true,bare);assertEquals("no premature navigation",0,a.tab);}
    touch(2,n[0]-22*den,y);frames(40);RectF lp=held("left-outward",n[0],false,bare);verifyOverhangSamplesActualScene(lp,-1);

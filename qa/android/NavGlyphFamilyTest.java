@@ -57,7 +57,9 @@ public class NavGlyphFamilyTest {
   assertEquals(1,((Integer)GlassInteractionTest.field(a.nav,"filledSlot")).intValue());
   d.touch(1,d.xc(1),n[1]-40*den);
   assertEquals("rejected release restores the original highlight immediately",3,((Integer)GlassInteractionTest.field(a.nav,"filledSlot")).intValue());
-  d.frames(26);assertEquals(3,a.tab);
+  d.frames(1);
+  assertEquals("rejected release drops the glass on the very next frame",Boolean.FALSE,GlassInteractionTest.field(a.nav,"drewGlass"));
+  d.frames(25);assertEquals(3,a.tab);
   int[] p=DockGeometryTest.loc(a.add);float x=p[0]+a.add.getWidth()*.5f;d.touch(0,x,y);DockGeometryTest.idle(18);d.touch(1,x,y);DockGeometryTest.idle(65);assertTrue("separate Add opens an actual chooser without activating a tab",a.quickDialog.isShowing()&&a.tab==3);a.quickDialog.dismiss();
  }
  @Test @Config(qualifiers="en-w390dp-h844dp-port-mdpi") public void liveIconsAt390dp()throws Exception{screen(390,844);}

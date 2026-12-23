@@ -26,9 +26,12 @@ public class AppearanceFlowTest {
  int scheduleMessages(){int n=0;for(android.content.Intent i:Shadows.shadowOf((android.app.Application)g.app).getBroadcastIntents())if(ScheduleStore.changeAction(a).equals(i.getAction()))n++;return n;}
  @Test public void actualControlsChangeImmediatelyRestoreAndLeaveTimetableAlone()throws Exception {
    List<ScheduleEngine.Lesson> sample=Collections.singletonList(new ScheduleEngine.Lesson("retained-test",1,540,585,"Math","12"));ScheduleStore.save(a,sample);String json=ScheduleStore.exportJson(ScheduleStore.load(a));open();g.saveFrame("appearance-liquid-en");int count=scheduleMessages();check(AppearancePrefs.Style.LIQUID,84,62,22);preset("frosted");check(AppearancePrefs.Style.FROSTED,64,40,12);dragTo(0,33);dragTo(1,79);dragTo(2,90);check(AppearancePrefs.Style.FROSTED,33,79,90);
-   // Prove actual window pixels change BEFORE releasing the pointer; a prefs-only update is insufficient.
+   // Adjusting the slider changes the live setting, not the unheld dock.
+   frames(30);
    SeekBar live=slider(0);show(live);setProbe(2);Bitmap beforeDrag=dock(null);int[] pos=SubjectPlannerFlowTest.loc(live);int usable=live.getWidth()-live.getPaddingLeft()-live.getPaddingRight();float ox=pos[0]+live.getPaddingLeft(),wy=pos[1]+live.getHeight()*.5f;
-   g.point(MotionEvent.ACTION_DOWN,ox+usable*.33f,wy);g.point(MotionEvent.ACTION_MOVE,ox+usable*.92f,wy);SubjectPlannerFlowTest.idle(90);Bitmap whileDown=dock("slider-live-before-release");assertTrue("seekbar receives physical drag",live.getProgress()>88);RectF sel=GlassInteractionTest.rect(a.nav,"rect");assertTrue("real nav changes immediately while the finger stays on the slider",changed(beforeDrag,whileDown,sel,10)>25);g.point(MotionEvent.ACTION_UP,ox+usable*.92f,wy);SubjectPlannerFlowTest.idle(75);dragTo(0,33);
+   g.point(MotionEvent.ACTION_DOWN,ox+usable*.33f,wy);g.point(MotionEvent.ACTION_MOVE,ox+usable*.92f,wy);SubjectPlannerFlowTest.idle(90);Bitmap whileDown=dock("slider-live-before-release");assertTrue("seekbar receives physical drag",live.getProgress()>88);RectF sel=GlassInteractionTest.rect(a.nav,"rect");assertEquals("material updates during slider drag",live.getProgress(),a.appearance.transparency);
+   assertEquals("a slider drag is not a dock press",0,changed(beforeDrag,whileDown,sel,3));
+   g.point(MotionEvent.ACTION_UP,ox+usable*.92f,wy);SubjectPlannerFlowTest.idle(75);dragTo(0,33);
    // The preview is itself a real interactive nav, and never changes the real selected page.
    View pv=g.tag("appearance-preview-nav");SubjectPlannerFlowTest.ensureVisible(pv);int[] p=SubjectPlannerFlowTest.loc(pv);float x=p[0]+pv.getWidth()*.375f,y=p[1]+pv.getHeight()*.5f;g.point(0,x,y);SubjectPlannerFlowTest.idle(80);g.point(2,p[0]+pv.getWidth()*.675f,y);SubjectPlannerFlowTest.idle(50);g.point(1,p[0]+pv.getWidth()*.675f,y);SubjectPlannerFlowTest.idle(180);assertEquals("preview never steals application nav",3,a.tab);assertNotNull(g.tag("appearance-back"));
    g.coldStart();a=g.a;open();check(AppearancePrefs.Style.FROSTED,33,79,90);preset("solid");check(AppearancePrefs.Style.SOLID,0,0,0);frames(38);setProbe(1);frames(7);Bitmap dark=dock("solid-on-dark");setProbe(2);frames(7);Bitmap white=dock("solid-on-white");RectF r=GlassInteractionTest.rect(a.nav,"rect");int opaqueDelta=changed(dark,white,r,3);System.out.println("Settled solid selected body differences (white vs black page): "+opaqueDelta+" in "+r);assertTrue("solid dock does not expose live page",opaqueDelta<3);press(g.tag("appearance-reset"));dialoguePositiveIfNeeded();check(AppearancePrefs.Style.LIQUID,84,62,22);assertEquals(json,ScheduleStore.exportJson(ScheduleStore.load(a)));assertEquals("appearance sliders and switch do not disturb widget/bell schedules",count,scheduleMessages());g.tap(g.tag("appearance-back"));assertNotNull(g.tag("open-appearance"));
@@ -52,31 +55,91 @@ public class AppearanceFlowTest {
    }
  }
 
- @Test public void restingGlassUsesTabInkNotPageRowsAndPreviewUsesTheSamePipeline() throws Exception {
-   open(); preset("liquid"); frames(32);
-   LiquidTabBar preview = a.appearanceUi.previewNav;
-   tickControl(preview, 4);
-   assertOpticalInk(preview, a.appearanceUi.previewPanel);
-   assertOpticalInk(a.nav, a.bar);
-   RectF body = GlassInteractionTest.rect(a.nav,"rect");
-   assertTrue("idle lens inside the shell", body.top > 0 && body.bottom < a.nav.getHeight());
-   setProbe(4); frames(5); Bitmap pink = dock("idle-on-pink");
-   setProbe(5); frames(5); Bitmap green = dock("idle-on-green");
-   assertEquals("no page bleed through the idle plate", 0, changed(pink, green, body, 3));
+ void assertLayer(LiquidTabBar nav, boolean active) throws Exception {
+   assertEquals("capture should follow contact",active,nav.wantsGlass());
+   assertEquals("shader and foreground cutout must agree",Boolean.valueOf(active),
+           GlassInteractionTest.field(nav,"drewGlass"));
+ }
 
-   // The preview must visibly refract even over a perfectly uniform plate.
+ @Test public void sameCompactAndHeldShapesOnEveryTabWithNoGlassTail() throws Exception {
+   frames(12);
+   assertNull("no capture for the initial idle tab",GlassInteractionTest.field(a.nav,"base"));
+   float d = a.getResources().getDisplayMetrics().density;
+   assertEquals("compact rail at 390dp",270f,a.nav.getWidth()/d,.55f);
+   for(int slot=0;slot<4;slot++) {
+     if (slot!=a.tab) g.go(slot);
+     frames(34);
+     assertLayer(a.nav,false);
+     RectF rest=GlassInteractionTest.rect(a.nav,"rect");
+     assertEquals(64.93f,rest.width()/d,.25f);
+     assertEquals(57.53f,rest.height()/d,.25f);
+     Bitmap before=dock("rest-"+slot);
+     int[] origin=SubjectPlannerFlowTest.loc(a.nav);
+     float x=origin[0]+rest.centerX(), y=origin[1]+rest.centerY();
+     g.point(MotionEvent.ACTION_DOWN,x,y); frames(28);
+     assertLayer(a.nav,true);
+     assertOpticalInk(a.nav,a.bar);
+     RectF pressed=GlassInteractionTest.rect(a.nav,"rect");
+     assertEquals("same width as 1.3.4",85.95f,pressed.width()/d,.25f);
+     assertEquals("same height as 1.3.4",76.16f,pressed.height()/d,.25f);
+     assertEquals("uniform expansion",rest.width()/rest.height(),pressed.width()/pressed.height(),.005f);
+     assertEquals("no side shift",rest.centerX(),pressed.centerX(),.6f*d);
+     Bitmap active=dock("pressed-"+slot);
+     assertTrue("real icon pixels change during contact",changed(before,active,rest,45)>20);
+     g.point(slot%2==0 ? MotionEvent.ACTION_UP : MotionEvent.ACTION_CANCEL,x,y);
+     assertFalse("release disables sampling before the next frame",a.nav.wantsGlass());
+     frames(1); assertLayer(a.nav,false);
+     frames(32); assertLayer(a.nav,false);
+     assertEquals("the old texture must not cut out the live icon or label",0,
+             changed(before,dock("released-"+slot),rest,3));
+     assertEquals(slot,a.tab);
+   }
+ }
+
+ @Test public void opticsOnlyWhileHeldInThePreviewAndTheRealDock() throws Exception {
+   open(); preset("liquid"); frames(32);
+   LiquidTabBar preview=a.appearanceUi.previewNav;
+   SubjectPlannerFlowTest.ensureVisible(preview);
+   tickControl(preview,8); assertLayer(preview,false); assertLayer(a.nav,false);
+   RectF rest=GlassInteractionTest.rect(preview,"rect");
+   Bitmap ordinary=windowTile(preview,0,"preview-idle");
+   int[] at=SubjectPlannerFlowTest.loc(preview);
+   float px=at[0]+rest.centerX(), py=at[1]+rest.centerY();
    a.changeAppearance(new AppearancePrefs.Config(AppearancePrefs.Style.LIQUID,84,0,0),false);
    SubjectPlannerFlowTest.idle(80); tickControl(preview,5);
-   Bitmap straight = windowTile(preview,0,"preview-straight");
+   assertEquals("an optical preference alone must not affect the idle indicator",0,
+           changed(ordinary,windowTile(preview,0,null),rest,3));
+   g.point(MotionEvent.ACTION_DOWN,px,py); tickControl(preview,26);
+   assertLayer(preview,true); assertLayer(a.nav,false);
+   assertOpticalInk(preview,a.appearanceUi.previewPanel);
+   Bitmap straight=windowTile(preview,0,"held-preview-straight");
    a.changeAppearance(a.appearance.withRefraction(100),false);
-   SubjectPlannerFlowTest.idle(80); tickControl(preview,5);
-   Bitmap curved = windowTile(preview,0,"preview-refracted");
-   assertTrue("actual preview artwork bends", changed(straight,curved,
-           GlassInteractionTest.rect(preview,"rect"),12) > 30);
-   assertEquals("preview does not navigate", 3, a.tab);
-   a.changeAppearance(AppearancePrefs.preset(AppearancePrefs.Style.FROSTED),false);
-   SubjectPlannerFlowTest.idle(80); frames(5);
-   assertOpticalInk(a.nav, a.bar);
+   SubjectPlannerFlowTest.idle(80); tickControl(preview,6);
+   Bitmap curved=windowTile(preview,0,"held-preview-refracted");
+   assertTrue("refraction moves real artwork under a stationary finger",changed(straight,curved,rest,12)>30);
+   g.point(MotionEvent.ACTION_UP,px,py); tickControl(preview,1); assertLayer(preview,false);
+   tickControl(preview,32);
+   assertEquals("no refracted residue in preview",0,changed(ordinary,windowTile(preview,0,null),rest,3));
+   assertEquals("preview never navigates",3,a.tab);
+
+   RectF body=GlassInteractionTest.rect(a.nav,"rect");
+   setProbe(4); frames(5); Bitmap pink=dock("idle-on-pink");
+   setProbe(5); frames(5); Bitmap green=dock("idle-on-green");
+   assertEquals("no page bleed through an idle indicator",0,changed(pink,green,body,3));
+   int[] pos=SubjectPlannerFlowTest.loc(a.nav);
+   float x=pos[0]+body.centerX(), y=pos[1]+body.centerY();
+   for(AppearancePrefs.Style style:AppearancePrefs.Style.values()) {
+     a.changeAppearance(AppearancePrefs.preset(style),false);
+     SubjectPlannerFlowTest.idle(75); frames(5);
+     assertLayer(a.nav,false);
+     assertEquals("all presets share the flat resting face",0,changed(green,dock(null),body,3));
+     g.point(MotionEvent.ACTION_DOWN,x,y); frames(26);
+     boolean optical=style!=AppearancePrefs.Style.SOLID;
+     assertLayer(a.nav,optical); assertLayer(preview,false);
+     if(optical) assertOpticalInk(a.nav,a.bar);
+     g.point(MotionEvent.ACTION_CANCEL,x,y); frames(1); assertLayer(a.nav,false); frames(33);
+     assertEquals(3,a.tab);
+   }
  }
 
  // The rail is opaque: stripes painted on the page behind it are NOT a
@@ -137,6 +200,7 @@ public class AppearanceFlowTest {
    assertTrue("refraction alone moves the white ink",moved>15 && gained>3);
    assertTrue("no flat duplicate drawn on top",vacated>3);
    g.point(MotionEvent.ACTION_CANCEL,navOrigin[0]+pick,wy); frames(32);
+   assertLayer(a.nav,false);
    assertEquals("cancel keeps Settings",3,a.tab);
    assertEquals("cancel restores the original selection",3,((Integer)GlassInteractionTest.field(a.nav,"filledSlot")).intValue());
 

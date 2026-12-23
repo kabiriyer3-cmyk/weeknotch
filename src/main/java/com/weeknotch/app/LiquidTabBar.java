@@ -10,7 +10,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.*;
 import java.util.function.IntConsumer;
 
-/** A single glass lens survives page changes and tracks a continuous position between four tabs. */
+/** One shape for all four tabs: ordinary selection at rest, optical lens on contact only. */
 final class LiquidTabBar extends ViewGroup {
     static final String[] ICONS={"clock","cal","list","settings"};
     private static final String[] DOCK_ART={"dock-clock","dock-week","dock-book","dock-gear"};
@@ -26,10 +26,19 @@ final class LiquidTabBar extends ViewGroup {
     private float downX,downY,offset,lastContactF;private boolean suppressWall; private long lastFrame,lastHaptic,lastEvent,contactTime; private Bitmap base;
     private Canvas cacheCanvas;
     private final Path lensCutout = new Path();
-    private boolean inputDirty = true;
+    private final Paint solidFace = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean inputDirty = true, drewGlass;
+
+    // The spring keeps moving after UP. Only a live single-pointer gesture
+    // can turn on capture, refraction and the matching foreground cutout.
+    private boolean holding() { return pointer >= 0 && !aborted && isEnabled(); }
+    boolean wantsGlass() { return holding() && !opaque; }
+
     LiquidTabBar(MainActivity a,GlassPanel g,int initial,IntConsumer change){
         super(a);host=a;glass=g;geometry=g.stadium;rect=geometry.lens;navigate=change;den=getResources().getDisplayMetrics().density;slop=ViewConfiguration.get(a).getScaledTouchSlop();lens=new LiquidLens(a);lens.setDockContour(true);lens.setPrecomposedBackdrop(true);opaque=AppearancePrefs.load(a).style==AppearancePrefs.Style.SOLID;
         setWillNotDraw(false);setClipToOutline(false);setClipToPadding(false);setClipChildren(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_AUTO);setFocusable(false);
+        solidFace.setColor(0xff33363a);
+        glass.bindTabs(this);
         chosen=clampIndex(initial);filledSlot=chosen;motion.snap(chosen);
         for(int i=0;i<4;i++){final int ix=i;names[i]=a.tabName(i);FrameLayout b=new FrameLayout(a);
             WIcon ico=new WIcon(a,DOCK_ART[i],MainActivity.WHITE,a.navIconSize());icons[i]=ico;ico.setFilled(i==filledSlot);FrameLayout.LayoutParams il=new FrameLayout.LayoutParams(-1,-1);il.bottomMargin=Math.round(18*den);b.addView(ico,il);b.addView(caption(a,i),captionFrame());b.setContentDescription(names[i]);b.setFocusable(true);b.setSelected(i==chosen);
@@ -57,16 +66,24 @@ final class LiquidTabBar extends ViewGroup {
     private float step(){return geometry.step;}
     private float center(int index){return geometry.center(index);}
     private float raw(float x){return geometry.index(x);}
-    @Override protected void onMeasure(int ws,int hs){int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h);geometry.size(w,h,den);
+    private void sizeGeometry(int w, int h) {
+        int window = host.availableWidth();
+        int basis = host.dp(DockMetrics.pressBasis(window));
+        int planned = host.dp(DockMetrics.width(window));
+        // If a nested preview is externally constrained, subtract only that
+        // extra constraint, not the intentional compacting of the dock.
+        geometry.size(w, h, Math.max(1, basis - Math.max(0, planned - w)));
+    }
+    @Override protected void onMeasure(int ws,int hs){int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);setMeasuredDimension(w,h);sizeGeometry(w,h);
         for(int i=0;i<4;i++){int cell=Math.max(1,geometry.boundary(i+1)-geometry.boundary(i));getChildAt(i).measure(MeasureSpec.makeMeasureSpec(cell,MeasureSpec.EXACTLY),MeasureSpec.makeMeasureSpec(h,MeasureSpec.EXACTLY));}}
-    @Override protected void onLayout(boolean change,int l,int t,int r,int b){geometry.size(getWidth(),getHeight(),den);
+    @Override protected void onLayout(boolean change,int l,int t,int r,int b){sizeGeometry(getWidth(),getHeight());
         for(int i=0;i<4;i++){int x=geometry.boundary(i),right=x+getChildAt(i).getMeasuredWidth();View child=getChildAt(i);child.layout(x,0,right,getHeight());
             // Equal optical centres, even when a slot measures a fractional pixel.
             child.setTranslationX(geometry.center(i)-(x+right)*.5f);}
         updateClearance();
         inputDirty = true; // The caption can auto-size even when the outer size is unchanged.
         invalidate();
-        if(change||base==null)post(()->{updateClearance();glass.refresh();});}
+        if(change)post(()->{updateClearance();glass.refresh();});}
     /** Independent physical edge / Add / clipped-preview guard; never cut the glass in
      * half or move a hit target. The last 2.5dp is safe breathing room for antialiasing. */
     private void updateClearance(){
@@ -85,6 +102,7 @@ final class LiquidTabBar extends ViewGroup {
     void setAppearance(AppearancePrefs.Config c) {
         opaque = c.style == AppearancePrefs.Style.SOLID;
         lens.setAppearance(c);
+        if (wantsGlass()) glass.refresh();
         backdropChanged();
     }
 
@@ -96,7 +114,7 @@ final class LiquidTabBar extends ViewGroup {
     }
 
     private void prepareLensInput() {
-        if (opaque || !inputDirty) return;
+        if (!inputDirty) return;
         int w = getWidth(), h = getHeight();
         if (w < 2 || h < 2 || !isAttachedToWindow()) return;
         // Capture every real scene pixel around the floating lens in both dimensions.
@@ -134,7 +152,7 @@ final class LiquidTabBar extends ViewGroup {
         ink.draw(cacheCanvas);
         cacheCanvas.restoreToCount(saved);
     }
-    void scrollImpulse(int dy){if(dy!=0&&MainActivity.animations()){tilt.nudge(dy/(den*32f));dirty();}}
+
     private void presentGlyph(int to){
         to=clampIndex(to);if(to==filledSlot)return;
         int previous=filledSlot;filledSlot=to;
@@ -164,20 +182,56 @@ final class LiquidTabBar extends ViewGroup {
     @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e){return true;}
     @Override public boolean onTouchEvent(android.view.MotionEvent e){
         switch(e.getActionMasked()){
-        case MotionEvent.ACTION_DOWN:{if(!isEnabled()||getWidth()==0)return false;pointer=e.getPointerId(0);downX=fingerX=e.getX();downY=fingerY=e.getY();lastEvent=e.getEventTime();aborted=false;drag=false;detent=chosen;float f=raw(downX);int index=RailSpring.pick(f,3);offset=index==chosen?Math.max(-.24f,Math.min(.24f,f-chosen)):0;lastContactF=f-offset;suppressWall=false;jelly.begin(motion.x);motion.aim(Math.max(0,Math.min(3,lastContactF)),true);dirty();return true;}
+        case MotionEvent.ACTION_DOWN: {
+            if (!isEnabled() || getWidth() == 0) return false;
+            pointer = e.getPointerId(0);
+            downX = fingerX = e.getX();
+            downY = fingerY = e.getY();
+            lastEvent = e.getEventTime();
+            aborted = drag = suppressWall = false;
+            detent = chosen;
+            float f = raw(downX);
+            offset = RailSpring.pick(f, 3) == chosen ? Math.max(-.24f, Math.min(.24f, f - chosen)) : 0;
+            lastContactF = f - offset;
+            jelly.begin(motion.x);
+            motion.aim(Math.max(0, Math.min(3, lastContactF)), true);
+            tilt.reset();
+            updateClearance();
+            inputDirty = true;
+            if (wantsGlass()) glass.beginPress();
+            dirty();
+            return true;
+        }
         case MotionEvent.ACTION_POINTER_DOWN:case MotionEvent.ACTION_POINTER_UP:abort();return true;
         case MotionEvent.ACTION_MOVE:{if(pointer<0||aborted)return true;int p=e.findPointerIndex(pointer);if(p<0){abort();return true;}fingerX=e.getX(p);fingerY=e.getY(p);float dx=fingerX-downX,dy=fingerY-downY;dirty();
             if((!drag&&Math.abs(dy)>slop*1.35f&&Math.abs(dy)>Math.abs(dx)*1.25f)||e.getY(p)<-30*den||e.getY(p)>getHeight()+30*den){abort();return true;}
             if(!drag&&Math.abs(dx)>slop){drag=true;getParent().requestDisallowInterceptTouchEvent(true);}
             if(drag||(Math.abs(dx)>.55f*den&&Math.abs(dx)>=Math.abs(dy))){for(int i=Math.max(0,e.getHistorySize()-8);i<e.getHistorySize();i++){long tm=e.getHistoricalEventTime(i);if(tm>lastEvent)followSample(e.getHistoricalX(p,i),tm);}
                 float f=raw(fingerX)-offset;followSample(fingerX,e.getEventTime());int d=RailSpring.pick(f,3);presentGlyph(d);if(d!=detent){detent=d;long tm=SystemClock.uptimeMillis();if(tm-lastHaptic>=66&&MainActivity.animations()){performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);lastHaptic=tm;}}dirty();}return true;}
-        case MotionEvent.ACTION_UP:{int p=e.findPointerIndex(pointer);if(!aborted&&p>=0&&e.getY(p)>=-slop&&e.getY(p)<=getHeight()+slop){int ix=RailSpring.pick(raw(e.getX(p))-(drag?offset:0),3);if(!drag)getChildAt(ix).performClick();else commit(ix);}else if(!aborted)abort();pointer=-1;drag=false;getParent().requestDisallowInterceptTouchEvent(false);dirty();return true;}
+        case MotionEvent.ACTION_UP: {
+            int p = e.findPointerIndex(pointer);
+            if (!holding() || p < 0 || e.getY(p) < -slop || e.getY(p) > getHeight()+slop) {
+                if (!aborted) abort();
+                pointer = -1;
+                return true;
+            }
+            boolean scrub = drag;
+            int ix = RailSpring.pick(raw(e.getX(p)) - (scrub ? offset : 0), 3);
+            // Turn off the optical pass before even a synchronous navigation callback.
+            pointer = -1;
+            drag = false;
+            getParent().requestDisallowInterceptTouchEvent(false);
+            if (scrub) commit(ix); else getChildAt(ix).performClick();
+            dirty();
+            return true;
+        }
         case MotionEvent.ACTION_CANCEL:abort();pointer=-1;return true;
         default:return true;}
     }
     @Override public void onWindowFocusChanged(boolean hasFocus){super.onWindowFocusChanged(hasFocus);if(!hasFocus&&pointer>=0){abort();pointer=-1;}}
     @Override protected void onDraw(Canvas c){
-        if(getWidth()<=0)return;long time=System.nanoTime();float dt=lastFrame==0?1f/60:(time-lastFrame)*1e-9f;lastFrame=time;
+        drewGlass = false;
+        if(getWidth()<=0 || getHeight()<=0)return;long time=System.nanoTime();float dt=lastFrame==0?1f/60:(time-lastFrame)*1e-9f;lastFrame=time;
         boolean moving=false,enabled=ValueAnimator.areAnimatorsEnabled();
         if(enabled){
             float before=motion.x,oldV=motion.v;moving=motion.advance(dt);
@@ -190,32 +244,40 @@ final class LiquidTabBar extends ViewGroup {
             float since=contactTime==0?dt:Math.max(0,(time-contactTime)*1e-9f);contactTime=0;
             moving|=jelly.advance(dt,motion.v,parked,since);
         }else{motion.reduced();jelly.clear();contactTime=0;}
-        boolean touching=pointer>=0&&!aborted;
+        boolean touching=holding();
         presentGlyph(touching?RailSpring.pick(motion.x,3):chosen);
         float p=enabled?Math.max(0,Math.min(1,motion.p)):(touching?1:0);
         float dir=enabled?Math.max(-1,Math.min(1,motion.v*.088f)):0;
         geometry.pose(motion.x,p,jelly.strain,jelly.impact,jelly.rock,jelly.wall,clearance,Math.max(0,glass.drawGutterY()-.6f*den));
-        glass.paintRail(c);lens.setShapeWobble(geometry.taper,geometry.tip);
-        float cx=rect.centerX(),cy=rect.centerY(),hw=rect.width()*.5f,hh=rect.height()*.5f;
-        moving|=tilt.advance(dt,enabled,pointer>=0&&!aborted,(fingerX-cx)/Math.max(1,hw),(fingerY-cy)/Math.max(1,hh),dir);
-        prepareLensInput();
-        lens.draw(c,rect,p,dir,false,tilt.x,tilt.y);
+        glass.paintRail(c);
+        DockStadium.outline(lensCutout, rect, geometry.taper, geometry.tip);
+        if (wantsGlass()) {
+            prepareLensInput();
+            drewGlass = !inputDirty && base != null && !rect.isEmpty();
+        }
+        if (drewGlass) {
+            float tx = (fingerX - rect.centerX()) / Math.max(1f, rect.width() * .5f);
+            float ty = (fingerY - rect.centerY()) / Math.max(1f, rect.height() * .5f);
+            moving |= tilt.advance(dt, enabled, tx, ty, dir);
+            lens.setShapeWobble(geometry.taper, geometry.tip);
+            lens.draw(c, rect, p, dir, false, tilt.x, tilt.y);
+        } else {
+            // No shader, mesh, tint or rim, even on the very first release frame.
+            // Icons and text now come entirely from the live foreground.
+            c.drawPath(lensCutout, solidFace);
+        }
         if(moving){postInvalidateOnAnimation();glass.postInvalidateOnAnimation();}else lastFrame=0;
     }
     @Override protected void dispatchDraw(Canvas canvas){
-        // As in 1.3.0, the refracted pixels own the inside of the capsule.
-        // Draw the live controls only outside the *same* moving outline. Solid
-        // and frames without an optical input still need the complete foreground.
+        // Cut a hole only when this frame already contains the refracted ink.
+        // A cached bitmap from an earlier press is not evidence of a live lens.
         int save = canvas.save();
-        if (!opaque && !inputDirty && base != null && !rect.isEmpty()) {
-            DockStadium.outline(lensCutout,rect,geometry.taper,geometry.tip);
-            canvas.clipOutPath(lensCutout);
-        }
+        if (drewGlass) canvas.clipOutPath(lensCutout);
         super.dispatchDraw(canvas);
         canvas.restoreToCount(save);
         // Accessibility/keyboard focus remains a sharp UI affordance, independent of the sampled ink.
         if(!isInTouchMode())for(int i=0;i<getChildCount();i++){View v=getChildAt(i);if(v.isFocused()){focusPaint.setStyle(Paint.Style.STROKE);focusPaint.setStrokeWidth(Math.max(1,den));focusPaint.setColor(0xe4c6deff);float inset=2.4f*den;canvas.drawRoundRect(v.getLeft()+inset,inset,v.getRight()-inset,getHeight()-inset,getHeight()/2f,getHeight()/2f,focusPaint);break;}}
     }
-    @Override protected void onDetachedFromWindow(){pointer=-1;aborted=drag=false;presentGlyph(chosen);motion.snap(chosen);jelly.clear();lastFrame=contactTime=0;lens.clearBackdrop();base=null;cacheCanvas=null;inputDirty=true;super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){pointer=-1;aborted=drag=false;presentGlyph(chosen);motion.snap(chosen);jelly.clear();lastFrame=contactTime=0;lens.clearBackdrop();base=null;cacheCanvas=null;inputDirty=true;drewGlass=false;tilt.reset();super.onDetachedFromWindow();}
 
 }

@@ -26,7 +26,12 @@ final class GlassPanel extends FrameLayout {
     private final GlassDiffusion lensFrost=new GlassDiffusion();
     private final int[] loc=new int[2];
     private SharedBand band;
-    Runnable afterCapture;
+    private LiquidTabBar tabs;
+    void bindTabs(LiquidTabBar bar) { tabs = bar; }
+    void beginPress() {
+        widePart.setEmpty(); // Never sample a strip saved by the preceding gesture.
+        refresh();
+    }
     GlassPanel(Context c,View source,int radiusDp){this(c,source,radiusDp,false);}
     GlassPanel(Context c,View source,int radiusDp,boolean dense){super(c);this.source=source;this.dense=dense;
         float d=getResources().getDisplayMetrics().density;density=d;radius=Math.round(radiusDp*d);
@@ -103,7 +108,9 @@ final class GlassPanel extends FrameLayout {
         final View source;final GlassPanel[] panels; final int[] origin=new int[2];boolean pending;
         Bitmap sourceFrame;Canvas cc;
         SharedBand(View source,GlassPanel... panels){this.source=source;this.panels=panels;}
-        boolean needs(GlassPanel g){return g.elastic&&g.isShown()&&g.config.style!=AppearancePrefs.Style.SOLID;}
+        boolean needs(GlassPanel g) {
+            return g.elastic && g.tabs != null && g.tabs.wantsGlass() && g.tabs.isShown();
+        }
         void request(){if(source==null||pending)return;boolean needed=false;for(GlassPanel g:panels)needed|=needs(g);if(needed){pending=true;source.postOnAnimation(this);}}
         void cancel(){if(source!=null)source.removeCallbacks(this);pending=false;}
         @Override public void run(){pending=false;if(!source.isAttachedToWindow()||source.getWidth()<1||source.getHeight()<1)return;
@@ -119,7 +126,8 @@ final class GlassPanel extends FrameLayout {
             for(GlassPanel g:panels){if(!needs(g)||g.getWidth()==0||g.getHeight()==0||!g.isAttachedToWindow())continue;
                 int dx=g.loc[0]-x0,dy=g.loc[1]-y0;float sx=w/(float)(x1-x0),sy=h/(float)(y1-y0);
                 crop(g.widePart,dx,dy,g.getWidth(),g.getHeight(),g.rayPadding(),sx,sy,w,h);
-                if(g.afterCapture!=null)g.afterCapture.run();}
+                g.tabs.backdropChanged();
+            }
         }
         static void crop(Rect out,int x,int y,int width,int height,int padding,float sx,float sy,int sw,int sh){
             out.set(Math.max(0,Math.round((x-padding)*sx)),Math.max(0,Math.round((y-padding)*sy)),
@@ -129,18 +137,20 @@ final class GlassPanel extends FrameLayout {
     static class Effects{static void blur(View v,float px){v.setRenderEffect(px>0?android.graphics.RenderEffect.createBlurEffect(px,px,Shader.TileMode.CLAMP):null);}}
 }
 
-/** Motion is driven only by finger/scroll events; no looping idle shimmer or sensor. */
+/** Parallax is local to one press. Page scrolling cannot animate an idle tab. */
 final class LensTilt {
-    float x,y,scroll;
-    static float limit(float v){return Math.max(-1f,Math.min(1f,v));}
-    void nudge(float amount){scroll=limit(scroll*.43f+amount);}
-    boolean advance(float dt,boolean enabled,boolean touched,float contactX,float contactY,float velocity){
-        if(!enabled){x=y=scroll=0;return false;}
-        dt=Math.max(.0005f,Math.min(.075f,dt));
-        float wx=limit((touched?contactX:0)+velocity*(touched?.32f:.22f));
-        float wy=limit(touched?contactY:scroll);
-        float k=1f-(float)Math.exp(-dt*(touched?30:14));x+=(wx-x)*k;y+=(wy-y)*k;scroll*=(float)Math.exp(-dt*9f);
-        if(Math.abs(x-wx)<.003f)x=wx;if(Math.abs(y-wy)<.003f)y=wy;if(Math.abs(scroll)<.003f)scroll=0;
-        return Math.abs(x-wx)>.002f||Math.abs(y-wy)>.002f||scroll!=0;
+    float x, y;
+    void reset() { x = y = 0; }
+    private static float limit(float v) { return Math.max(-1f, Math.min(1f, v)); }
+    boolean advance(float dt, boolean enabled, float contactX, float contactY, float velocity) {
+        if (!enabled) { reset(); return false; }
+        dt = Math.max(.0005f, Math.min(.075f, dt));
+        float wx = limit(contactX + velocity * .32f), wy = limit(contactY);
+        float k = 1f - (float)Math.exp(-dt * 30f);
+        x += (wx - x) * k;
+        y += (wy - y) * k;
+        if (Math.abs(x - wx) < .003f) x = wx;
+        if (Math.abs(y - wy) < .003f) y = wy;
+        return x != wx || y != wy;
     }
 }

@@ -59,7 +59,8 @@ public class DockCollisionTest {
  void selected(int t)throws Exception{q.choose(t);assertEquals(t,a.tab);}
  void all(int width,int height)throws Exception{init(width,height);long ref=System.nanoTime();Sample rest=capture(ref);
    send(0,sx(1),0);Sample held=snapQuiet();double railH=a.nav.getHeight()/d;System.out.printf(Locale.ROOT,"API%d [%d] resting %.2fx%.2f, held %.2fx%.2f, rail=%.1fdp%n",Build.VERSION.SDK_INT,q.wp,rest.w,rest.h,held.w,held.h,railH);
-   assertTrue("same historical resting breathing room",rest.h/railH>.81&&rest.h/railH<.89);assertTrue("same stationary held proportions",held.h/railH>1.085&&held.h/railH<1.17&&held.w/rest.w>1.17&&held.w/rest.w<1.29);
+   assertTrue("same historical resting breathing room",rest.h/railH>.81&&rest.h/railH<.89);assertTrue("steady press uniformly expands the compact shape",held.h/railH>1.085&&held.h/railH<1.17&&Math.abs(held.w/rest.w-held.h/rest.h)<.055);
+   assertEquals("old full-size width at both densities",width==390?85.95:96.41,held.w,1.5);
    send(3,sx(1),15);snapQuiet();int[] starts={1,2},dirs={1,-1};
    for(int k=0;k<2;k++){
     int src=starts[k],sign=dirs[k],tip=sign>0?3:0;selected(src);send(0,sx(src),0);snapQuiet();

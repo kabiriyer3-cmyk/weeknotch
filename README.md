@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>1.3.4</strong> · <a href="#установка">Установка</a> · <a href="#оформление">Оформление</a> · <a href="#github-actions">GitHub Actions</a> · <a href="#локальная-сборка">Локальная сборка</a> · <a href="CHANGELOG.md">История версий</a>
+  <strong>1.3.5</strong> · <a href="#установка">Установка</a> · <a href="#оформление">Оформление</a> · <a href="#github-actions">GitHub Actions</a> · <a href="#локальная-сборка">Локальная сборка</a> · <a href="CHANGELOG.md">История версий</a>
 </p>
 
 # Weeknotch Glass
@@ -37,11 +37,13 @@
 
 ## Оформление
 
-Открой **Настройки → Оформление → Жидкое стекло**. В предпросмотре медленно перетащи капсулу и задержи её между вкладками «Неделя» и «Предметы». Край линзы преломляет значки и подписи, а сама панель остаётся на месте. Предпросмотр не переключает вкладки приложения.
+**В покое** выбранная вкладка отмечена непрозрачной капсулой. Иконки и текст видны без искажений. **При удержании** капсула увеличивается, а стекло работает, пока палец на панели. Отпусти палец или отмени жест — эффект сразу исчезнет, а капсула плавно вернётся к обычному размеру.
 
-- **Жидкое стекло** работает как в версии 1.3.0: под линзой видны элементы панели, а не строки расписания. За пределами панели при нажатии через стекло виден фон страницы.
-- **Матовое стекло** смягчает детали под капсулой. В обоих режимах можно отдельно настроить прозрачность, преломление и призму.
-- **Без стекла** оставляет непрозрачный индикатор. Если эффект не виден, проверь стиль и прозрачность или нажми **«Сбросить оформление»**. Расписание не изменится.
+Открой **Настройки → Оформление** и задержи палец между вкладками «Неделя» и «Предметы» в предпросмотре. Он работает так же, как нижняя панель, но не переключает разделы приложения.
+
+- **Жидкое стекло** преломляет значки и подписи под пальцем. Сама панель остаётся неподвижной.
+- **Матовое стекло** смягчает фон при удержании. В обоих режимах настраиваются прозрачность, преломление и призма.
+- **Без стекла** сохраняет расширение капсулы, но отключает оптику и при удержании. Кнопка **«Сбросить оформление»** восстанавливает режим «Жидкое стекло», не меняя расписание.
 
 Заставку **Fold** можно отключить или повторить в разделе **«При запуске»**. Касание или кнопка «Назад» пропускает заставку.
 
@@ -54,7 +56,7 @@
 | Событие | Где искать результат |
 | :--- | :--- |
 | Push в `main` или `master`, ручной запуск на этих ветках | **Releases** → отдельная сборка с тегом `build-<run_id>` для этого коммита. Ставить тег вручную не нужно. |
-| Push тега `v*`, например `v1.3.4` | **Releases** → релиз с этим тегом. |
+| Push тега `v*`, например `v1.3.5` | **Releases** → релиз с этим тегом. |
 | Pull request или ручной запуск на другой ветке | Только **Actions → Artifacts**. Без публикации и без постоянного ключа. |
 
 Повторный запуск той же сборки использует тот же тег и заменяет одноимённые файлы. Если тесты или проверка APK не прошли, публикация не запускается. Права `contents: write` нужны только заданию `release`. Оно использует встроенный токен GitHub, отдельный токен добавлять не нужно.
@@ -109,10 +111,10 @@ sdkmanager --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.1
 export WN_ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 export WN_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.1"
 bash build.sh
-(cd dist && sha256sum -c Weeknotch-1.3.4.apk.sha256)
+(cd dist && sha256sum -c Weeknotch-1.3.5.apk.sha256)
 ```
 
-Результат: `dist/Weeknotch-1.3.4.apk`. Если у тебя уже есть `toolchain/android-35/android.jar` и `toolchain/android-15/`, достаточно `bash build.sh`. Номер версии и код обновления задаются в [AndroidManifest.xml](src/main/AndroidManifest.xml). Перед следующим выпуском увеличь `versionCode` и обнови `versionName`.
+Результат: `dist/Weeknotch-1.3.5.apk`. Если у тебя уже есть `toolchain/android-35/android.jar` и `toolchain/android-15/`, достаточно `bash build.sh`. Номер версии и код обновления задаются в [AndroidManifest.xml](src/main/AndroidManifest.xml). Перед следующим выпуском увеличь `versionCode` и обнови `versionName`.
 
 ## Проверки
 
@@ -131,7 +133,7 @@ echo "dfb7bae2f404cfe0b72b4d23944698cb716b7665171812a0a4d0f5926c0fac79  $jar" | 
 WN_QA_APIS=32,35 WN_QA_SUITE=com.weeknotch.app.AppearanceFlowTest bash qa/android/run.sh
 ```
 
-Проверка сравнивает изображения вкладок с преломлением и без него, ищет двоение, проверяет призму на краях линзы и возврат выделения при отмене жеста. На Android 13+ с аппаратным ускорением используется AGSL, на предыдущих версиях и при недоступном шейдере — деформация сетки. Это проверка рендеринга на компьютере, не замер производительности телефона.
+Проверка сравнивает размеры капсулы на четырёх вкладках, проверяет преломление и призму под пальцем, отсутствие двоения и отключение эффекта сразу после отпускания или отмены. На Android 13+ с аппаратным ускорением используется AGSL, на предыдущих версиях и при недоступном шейдере — деформация сетки. Это проверка рендеринга на компьютере, не замер производительности телефона.
 
 ---
 
@@ -140,7 +142,7 @@ WN_QA_APIS=32,35 WN_QA_SUITE=com.weeknotch.app.AppearanceFlowTest bash qa/androi
 <details>
 <summary>English · Quick start</summary>
 
-Weeknotch Glass is an offline school timetable for Android 8.0+ with English and Russian UI, recurring weekday lessons, widgets, reminders and JSON backups. Download the APK from **Releases → Assets**. Back up your timetable before changing signing keys.
+Weeknotch Glass is an offline school timetable for Android 8.0+ with English and Russian UI, recurring weekday lessons, widgets, reminders and JSON backups. The selected tab stays solid until pressed. Hold and slide to see the lens, then release to restore the plain indicator. Download the APK from **Releases → Assets**. Back up your timetable before changing signing keys.
 
 Push to `main` or `master`, or run **Actions → Build APK** on either branch. A successful build publishes the APK and SHA-256 file. Version tags use their own release. Set both `WEEKNOTCH_KEYSTORE_BASE64` and `WEEKNOTCH_KEY_PASSWORD` for compatible updates; without them each build is a pre-release with a different key. Pull requests only produce test artifacts.
 

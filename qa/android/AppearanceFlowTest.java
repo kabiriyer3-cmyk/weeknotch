@@ -33,6 +33,31 @@ public class AppearanceFlowTest {
    View pv=g.tag("appearance-preview-nav");SubjectPlannerFlowTest.ensureVisible(pv);int[] p=SubjectPlannerFlowTest.loc(pv);float x=p[0]+pv.getWidth()*.375f,y=p[1]+pv.getHeight()*.5f;g.point(0,x,y);SubjectPlannerFlowTest.idle(80);g.point(2,p[0]+pv.getWidth()*.675f,y);SubjectPlannerFlowTest.idle(50);g.point(1,p[0]+pv.getWidth()*.675f,y);SubjectPlannerFlowTest.idle(180);assertEquals("preview never steals application nav",3,a.tab);assertNotNull(g.tag("appearance-back"));
    g.coldStart();a=g.a;open();check(AppearancePrefs.Style.FROSTED,33,79,90);preset("solid");check(AppearancePrefs.Style.SOLID,0,0,0);frames(38);setProbe(1);frames(7);Bitmap dark=dock("solid-on-dark");setProbe(2);frames(7);Bitmap white=dock("solid-on-white");RectF r=GlassInteractionTest.rect(a.nav,"rect");int opaqueDelta=changed(dark,white,r,3);System.out.println("Settled solid selected body differences (white vs black page): "+opaqueDelta+" in "+r);assertTrue("solid dock does not expose live page",opaqueDelta<3);press(g.tag("appearance-reset"));dialoguePositiveIfNeeded();check(AppearancePrefs.Style.LIQUID,84,62,22);assertEquals(json,ScheduleStore.exportJson(ScheduleStore.load(a)));assertEquals("appearance sliders and switch do not disturb widget/bell schedules",count,scheduleMessages());g.tap(g.tag("appearance-back"));assertNotNull(g.tag("open-appearance"));
  }
+ // Use the *interior* of a resting lens, not the exposed lip. The old opaque
+ // precomposition passed the overhang test but made this entire area constant.
+ @Test public void restingLensTransmitsAndRefractsInsideTheRail() throws Exception {
+   frames(24);
+   RectF body = GlassInteractionTest.rect(a.nav,"rect");
+   assertTrue("resting lens must be fully inside the rail", body.top > 0 && body.bottom < a.nav.getHeight());
+   for (AppearancePrefs.Style style : new AppearancePrefs.Style[]{
+           AppearancePrefs.Style.LIQUID, AppearancePrefs.Style.FROSTED}) {
+     a.changeAppearance(AppearancePrefs.preset(style), false);
+     setProbe(1); frames(4); Bitmap dark = dock(null);
+     setProbe(2); frames(4); Bitmap bright = dock(null);
+     assertTrue(style+": real page must reach the idle selection", changed(dark,bright,body,18) > 600);
+     int x = a.nav.getWidth()/2, y = a.dp(9);
+     assertEquals("no transmission through the uncovered plate",dark.getPixel(x,y),bright.getPixel(x,y));
+   }
+   a.changeAppearance(new AppearancePrefs.Config(AppearancePrefs.Style.LIQUID, 84, 0, 0), false);
+   setProbe(3); frames(5); Bitmap plain = dock("rest-pattern-straight");
+   a.changeAppearance(a.appearance.withRefraction(100),false);
+   SubjectPlannerFlowTest.idle(80); frames(5); Bitmap bent = dock("rest-pattern-bent");
+   assertTrue("refraction must move real stripes, not just change a border", changed(plain,bent,body,14) > 100);
+   a.changeAppearance(a.appearance.withTransparency(0),false);
+   setProbe(1); frames(4); Bitmap blocked = dock(null);
+   setProbe(2); frames(4);
+   assertEquals("zero transparency must cut off all page light",0,changed(blocked,dock(null),body,3));
+ }
  // Hold the lens between two tabs so the rim crosses real ink. Check both
  // the input texture and final window: no duplicate outlines or cropped captions.
  @Test public void refractionLeavesIconsAndTextIntactWhileScrubbing() throws Exception {

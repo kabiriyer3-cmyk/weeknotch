@@ -62,7 +62,7 @@ final class LiquidTabBar extends ViewGroup {
             // Equal optical centres, even when a slot measures a fractional pixel.
             child.setTranslationX(geometry.center(i)-(x+right)*.5f);}
         updateClearance();
-        if(change||base==null)post(()->{updateClearance();backdropChanged();});}
+        if(change||base==null)post(()->{updateClearance();glass.refresh();});}
     /** Independent physical edge / Add / clipped-preview guard; never cut the glass in
      * half or move a hit target. The last 2.5dp is safe breathing room for antialiasing. */
     private void updateClearance(){
@@ -85,8 +85,8 @@ final class LiquidTabBar extends ViewGroup {
         int gx=glass.opticalGutter(),gy=glass.opticalGutterY(),bw=w+2*gx,bh=h+2*gy;
         if(base==null||base.getWidth()!=bw||base.getHeight()!=bh){base=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);base.setHasAlpha(false);cacheCanvas=new Canvas(base);}
         int outer=cacheCanvas.save();cacheCanvas.translate(gx,gy);glass.paintBackdrop(cacheCanvas,w,h,layerPaint);cacheCanvas.restoreToCount(outer);
-        // Only the rail and the page enter the shader / mesh. Text and vectors must
-        // never enter this bitmap, including during a drag across a neighbouring tab.
+        // Only the page and a translucent substrate enter the shader / mesh.
+        // The opaque rail, tab icons and captions belong to the window pass.
         glass.finishLensInput(cacheCanvas,base,layerPaint);
         dest.set(-gx,-gy,w+gx,h+gy);lens.setBackdrop(base,dest);dirty();
     }

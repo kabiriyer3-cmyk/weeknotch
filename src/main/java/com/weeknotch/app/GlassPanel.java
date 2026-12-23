@@ -78,20 +78,36 @@ final class GlassPanel extends FrameLayout {
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();refresh();}
     @Override protected void onDetachedFromWindow(){if(band!=null&&band.panels.length==1)band.cancel();super.onDetachedFromWindow();}
     void refresh(){if(band!=null)band.request();}
-    /** Paint the physical stack in its real order. The page ends where opaque dock
-     * hardware starts; it is impossible to see a list row through the middle of the rail. */
-    void paintBackdrop(Canvas c,int w,int h,Paint p){
-        c.drawColor(EMPTY);Bitmap frame=band==null?null:band.sourceFrame;
-        if(elastic&&frame!=null&&!widePart.isEmpty()){
-            int pad=rayPadding(),x=-front.getLeft(),y=-front.getTop();
-            local.set(x-pad,y-pad,x+getWidth()+pad,y+getHeight()+pad);
-            c.drawBitmap(frame,widePart,local,p);
+    // The framebuffer gets the opaque plate in paintRail(). The lens must not:
+    // painting that same plate here would erase every sample under the selection.
+    // Keep a little under 1/3 of the page contrast inside the rail, so even a
+    // white page behind the label leaves the foreground readable. The broad
+    // tonal falloff gives the refracted edge depth on otherwise empty pages.
+    private final Paint lensSubstrate = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private int substrateHeight;
+
+    void paintBackdrop(Canvas c, int w, int h, Paint sampler) {
+        c.drawColor(EMPTY);
+        Bitmap frame = band == null ? null : band.sourceFrame;
+        if (elastic && frame != null && !widePart.isEmpty()) {
+            int pad = rayPadding(), x = -front.getLeft(), y = -front.getTop();
+            local.set(x-pad, y-pad, x+getWidth()+pad, y+getHeight()+pad);
+            c.drawBitmap(frame, widePart, local, sampler);
         }
-        paintDockFace(c,stadium.outer);
+        if (w <= 0 || h <= 0) return;
+        if (substrateHeight != h) {
+            lensSubstrate.setShader(new LinearGradient(0, 0, 0, h,
+                    new int[]{0xb4535353, 0xb43b3b3b, 0xb4272727, 0xb4292929, 0xb4464646},
+                    new float[]{0f, .23f, .57f, .77f, 1f}, Shader.TileMode.CLAMP));
+            substrateHeight = h;
+        }
+        // Don't attenuate the outer sampling gutter: a lifted lens crosses the rail.
+        float radius = Math.min(w, h) * .5f;
+        c.drawRoundRect(0f, 0f, w, h, radius, radius, lensSubstrate);
     }
-    /** The capture already contains the real rail, but not foreground glyphs. A matte
-     * lens diffuses that complete scene; slider opacity belongs to this layer alone.
-     * The cache is rebuilt on actual input changes, never per moving animation frame. */
+
+    /** This texture is shared by the AGSL and mesh paths. Frost only the scene,
+     * then apply transmission once. Nav glyphs are drawn later, in dispatchDraw. */
     void finishLensInput(Canvas c,Bitmap base,Paint p){
         if(config.style==AppearancePrefs.Style.FROSTED){
             Bitmap soft=lensFrost.make(base,density);local.set(0,0,base.getWidth(),base.getHeight());

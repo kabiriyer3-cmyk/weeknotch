@@ -258,7 +258,7 @@ public final class MainActivity extends Activity {
      formatSwitch=toggleRow(p,tr("24-hour time","24-часовой формат"),ScheduleStore.is24Hour(this),value->{ScheduleStore.set24Hour(this,value);return ScheduleStore.is24Hour(this);});
      TextView widgetValue=setting(p,tr("Home-screen widgets","Виджеты рабочего стола"),"","right",this::widgets);((View)widgetValue.getParent()).setTag("widgets-setting");
      section(tr("Backup","Резервная копия"));p=group();setting(p,tr("Export timetable","Экспорт расписания"),"","right",this::exportSchedule);setting(p,tr("Import timetable","Импорт расписания"),"","right",this::importSchedule);
-     String version="1.3.2";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
+     String version="1.3.3";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(PackageManager.NameNotFoundException ignored){}
      child(body,center(tr("Weeknotch for Android · v","Weeknotch для Android · v")+version,12,0xff777777,false),WRAP,16,22,16,0);}
  /** A small heading over a settings group, so related rows read as one section. */
  void section(String title){TextView h=text(title,13,DIM,true);if(Build.VERSION.SDK_INT>=28)h.setAccessibilityHeading(true);child(body,h,WRAP,20,10,20,8);}
@@ -316,4 +316,3 @@ public final class MainActivity extends Activity {
             final SubjectStore.Backup imp=SubjectStore.parseBackup(json);runOnUiThread(()->{if(isFinishing()||isDestroyed())return;alert().setHeaderIcon("cal",0xffb7ccef).setTitle(tr("Import timetable?","Импортировать расписание?")).setMessage(shelf.count(imp.subjects.size())+" · "+nLessons(imp.lessons.size())+". "+tr("This replaces the subject shelf and the weekly timetable on this phone.","Это заменит библиотеку предметов и недельное расписание на этом телефоне.")).setPositiveButton(tr("Import","Импортировать"),(q,v)->{try{SubjectStore.restore(this,imp);onScheduleEdited();toast(tr("Timetable imported","Расписание импортировано"));}catch(RuntimeException e){toast(tr("Could not restore this timetable.","Не удалось восстановить расписание."));}}).setNegativeButton(tr("Cancel","Отмена"),null).show();});}}
         catch(Exception e){runOnUiThread(()->{if(!isFinishing()&&!isDestroyed())info(exporting?tr("Export failed","Ошибка экспорта"):tr("Import failed","Ошибка импорта"),exporting?tr("Could not write the file. Try another folder.","Не удалось записать файл. Попробуй другую папку."):tr("Choose a valid Weeknotch JSON file. Your existing lessons were not changed.","Выбери корректный JSON-файл Weeknotch. Твои уроки не изменились."));});}},"Weeknotch-Documents").start();}
 }
-
